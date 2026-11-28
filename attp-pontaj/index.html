@@ -2,7 +2,7 @@
 <html lang="ro">
 <head>
 <meta charset="UTF-8">
-<meta name="attp-build" content="2026-11-05-server-problem-1">
+<meta name="attp-build" content="2026-11-28-setka-alert-1">
 <link rel="icon" type="image/png" href="favicon.png?v=2">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pontaj — Registru Electronic Locație</title>
@@ -1083,7 +1083,7 @@ ro: {
   stj_title:'Statistici jucători', stj_sub:'Evoluția ratingului Setka Cup al participanților. Se actualizează automat în fiecare dimineață.',
   st_syncOk:(d,at)=>`Rating la zi: ${d} · actualizat ${at}`, st_syncNever:'Ratingul Setka nu a fost încă sincronizat.',
   st_syncLive:(at,d)=>`Rating actualizat azi la ${at} (provizoriu până se încheie ziua) · ultima zi încheiată: ${d}`,
-  st_syncStale:(d)=>`Ratingul Setka nu s-a actualizat — ultimele date sunt din ${d}.`, st_syncLastErr:'Ultima eroare',
+  st_syncStale:(d)=>`Ratingul Setka nu s-a actualizat — ultimele date sunt din ${d}.`, st_syncLastErr:'Ultima eroare', st_setkaDown:'serverul Setka nu a răspuns la timp',
   st_players:'Jucători urmăriți', st_playersSub:(n)=>`${n} participanți activi fără profil Setka`,
   st_avg:'Rating mediu', st_best30:'Cea mai mare creștere', st_worst30:'Cea mai mare scădere', st_30d:'30 de zile',
   st_searchPh:'Caută jucător…', st_sortRating:'Rating', st_sort7:'Schimbare 7 zile', st_sort30:'Schimbare 30 zile', st_sortNume:'Nume',
@@ -1396,7 +1396,7 @@ ru: {
   stj_title:'Статистика игроков', stj_sub:'Динамика рейтинга Setka Cup участников. Обновляется автоматически каждое утро.',
   st_syncOk:(d,at)=>`Рейтинг на ${d} · обновлено ${at}`, st_syncNever:'Рейтинг Setka ещё не синхронизирован.',
   st_syncLive:(at,d)=>`Рейтинг обновлён сегодня в ${at} (предварительно до конца дня) · последний завершённый день: ${d}`,
-  st_syncStale:(d)=>`Рейтинг Setka не обновился — последние данные за ${d}.`, st_syncLastErr:'Последняя ошибка',
+  st_syncStale:(d)=>`Рейтинг Setka не обновился — последние данные за ${d}.`, st_syncLastErr:'Последняя ошибка', st_setkaDown:'сервер Setka не ответил вовремя',
   st_players:'Отслеживаемые игроки', st_playersSub:(n)=>`${n} активных участников без профиля Setka`,
   st_avg:'Средний рейтинг', st_best30:'Наибольший рост', st_worst30:'Наибольшее падение', st_30d:'30 дней',
   st_searchPh:'Поиск игрока…', st_sortRating:'Рейтинг', st_sort7:'Изменение за 7 дней', st_sort30:'Изменение за 30 дней', st_sortNume:'Имя',
@@ -1429,7 +1429,7 @@ let DB = null;
 let currentView = 'dashboard';
 let currentAdmin = null;      // "Nume Prenume" afișat
 let currentAdminId = null;    // uuid din auth.users / administratori
-const APP_BUILD = '2026-11-05-server-problem-1';
+const APP_BUILD = '2026-11-28-setka-alert-1';
 let currentRole = null;       // 'admin' | 'locatie'
 let currentProfileId = null;
 let currentArbitruId = null;
@@ -1788,6 +1788,7 @@ async function heartbeat(){
   const { error } = await sb.from('app_config').select('key').limit(1);
   if(error && (error.status===0 || /fetch|network/i.test(error.message||''))){ showConnectionLost([{ error, status:0 }]); return; }
   if(!error && connectionLostAt) retryConnection();
+  if(!error) refreshSetkaSyncIfStale().catch(e=>console.warn('setka sync recheck', e));
 }
 function startHeartbeat(){
   clearInterval(heartbeatTimer);
@@ -3249,6 +3250,9 @@ function renderShiftWorkflow(){
   </section>`;
 }
 
+function alertsPanelBody(alerts){
+  return alerts.length ? alerts.map(a=>`<div class="alert-row"><span class="alert-dot ${a.level}"></span><span class="alert-type ${a.type}">${esc(t(`al_type${a.type[0].toUpperCase()+a.type.slice(1)}`))}</span><span class="alert-text">${esc(a.text)}</span></div>`).join('') : `<div class="alert-empty">${t('da_alerts_empty')}</div>`;
+}
 function renderDashboard(){
   const alerts = buildAlerts();
   const cazatiAcum = DB.hostel.filter(h=>!DB.lenjerie.some(()=>false)).length; // placeholder not used
@@ -3270,7 +3274,7 @@ function renderDashboard(){
 
   <div class="alerts-panel">
     <div class="alerts-panel-head">${t('da_alerts_title')}</div>
-    ${alerts.length ? alerts.map(a=>`<div class="alert-row"><span class="alert-dot ${a.level}"></span><span class="alert-type ${a.type}">${esc(t(`al_type${a.type[0].toUpperCase()+a.type.slice(1)}`))}</span><span class="alert-text">${esc(a.text)}</span></div>`).join('') : `<div class="alert-empty">${t('da_alerts_empty')}</div>`}
+    <div id="dash-alerts">${alertsPanelBody(alerts)}</div>
   </div>
 
   ${isFullAdmin() ? `<div class="table-wrap">
@@ -3683,8 +3687,31 @@ function setkaSyncStale(){
   const lastDay = setkaLastDay(), expected = moldovaYesterday();
   if(lastDay && lastDay >= expected) return null;
   if(lastDay === isoMinusDays(expected,1) && moldovaClock().minuteOfDay < 9*60+30) return null;
-  const lastErr = DB.setkaSync.find(r=>r.status==='eroare');
-  return { lastDay, lastErr: lastErr?.eroare || null };
+  const lastErr = DB.setkaSync.find(r=>r.status==='eroare' && r.tip!=='live') || DB.setkaSync.find(r=>r.status==='eroare');
+  return { lastDay, lastErr: lastErr?.eroare ? setkaErrorText(lastErr.eroare) : null };
+}
+// "Setka HTTP 504: {cloudflare json…}" -> "Setka HTTP 504 (Setka's server did not answer in time)"
+function setkaErrorText(raw){
+  const m = String(raw).match(/^Setka HTTP (\d{3})/);
+  if(!m) return String(raw).slice(0,160);
+  const code = Number(m[1]);
+  return code>=500 ? `Setka HTTP ${code} (${t('st_setkaDown')})` : `Setka HTTP ${code}`;
+}
+// The log is read once when the page loads. A page left open overnight still holds the
+// night's log after the morning sync, so the warning would fire on old data (28 Nov).
+// While the warning would show, re-read the log (at most every 10 minutes) and update in place.
+let setkaSyncCheckedAt = 0;
+async function refreshSetkaSyncIfStale(){
+  if(!currentAdminId || !DB || !DB.setkaSync || !setkaSyncStale()) return;
+  if(Date.now() - setkaSyncCheckedAt < 10*60000) return;
+  setkaSyncCheckedAt = Date.now();
+  const { data, error } = await sb.from('setka_sync_log').select('*').order('pornit_la', {ascending:false}).limit(30);
+  if(error || !data) return;
+  DB.setkaSync = data;
+  const alertsBox = document.getElementById('dash-alerts');
+  if(alertsBox) alertsBox.innerHTML = alertsPanelBody(buildAlerts());
+  const syncBox = document.getElementById('setka-sync-line');
+  if(syncBox) syncBox.outerHTML = setkaSyncLine();
 }
 
 async function loadSetkaStats(force){
@@ -3773,13 +3800,13 @@ function setkaSyncLine(){
   if(!DB.setkaSync) return '';
   const stale = setkaSyncStale();
   const lastDay = setkaLastDay();
-  if(!lastDay) return `<div class="setka-sync ${stale?'stale':''}"><span class="setka-sync-dot"></span>${esc(t('st_syncNever'))}</div>`;
+  if(!lastDay) return `<div id="setka-sync-line" class="setka-sync ${stale?'stale':''}"><span class="setka-sync-dot"></span>${esc(t('st_syncNever'))}</div>`;
   const lastOk = DB.setkaSync.find(r=>r.status==='ok' && r.tip!=='live' && r.data_rating===lastDay);
   const at = lastOk?.terminat_la ? fmtDateTime(lastOk.terminat_la) : '';
   const live = setkaLastLive();
-  if(stale) return `<div class="setka-sync stale"><span class="setka-sync-dot"></span><span>${esc(t('st_syncStale')(fmtDate(lastDay)))}${stale.lastErr?` ${esc(t('st_syncLastErr'))}: ${esc(stale.lastErr)}`:''}</span></div>`;
-  if(live) return `<div class="setka-sync"><span class="setka-sync-dot"></span>${esc(t('st_syncLive')(fmtTime(live.terminat_la), fmtDate(lastDay)))}</div>`;
-  return `<div class="setka-sync"><span class="setka-sync-dot"></span>${esc(t('st_syncOk')(fmtDate(lastDay), at))}</div>`;
+  if(stale) return `<div id="setka-sync-line" class="setka-sync stale"><span class="setka-sync-dot"></span><span>${esc(t('st_syncStale')(fmtDate(lastDay)))}${stale.lastErr?` ${esc(t('st_syncLastErr'))}: ${esc(stale.lastErr)}`:''}</span></div>`;
+  if(live) return `<div id="setka-sync-line" class="setka-sync"><span class="setka-sync-dot"></span>${esc(t('st_syncLive')(fmtTime(live.terminat_la), fmtDate(lastDay)))}</div>`;
+  return `<div id="setka-sync-line" class="setka-sync"><span class="setka-sync-dot"></span>${esc(t('st_syncOk')(fmtDate(lastDay), at))}</div>`;
 }
 
 function renderStatistici(){
