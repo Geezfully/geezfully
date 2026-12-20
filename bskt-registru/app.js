@@ -3,6 +3,8 @@
 const SUPABASE_URL = 'https://sbkobwcuywnnmjsbrzqi.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable__9ImE3WKaboAnDbsZaCy5A_Kl5Q3_8v';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// local test mode (localhost + ?test only, see test-local.js): reads live, keeps every write in this browser
+if(window.LOCAL_TEST) installLocalTest(sb);
 
 // Helper ("asistent") accounts are read-only. The database refuses their writes (RLS + a
 // statement trigger that errors instead of silently changing 0 rows); this guard stops any
@@ -47,6 +49,10 @@ function refereeByName(name){ return DB.arbitri.find(a=>`${a.nume} ${a.prenume}`
 function refereeFreelancer(name){ const a = refereeByName(name); return a?.participantId ? isFreelancer(a.participantId) : a?.freelancer !== false; }
 function freelancerBadge(on){ return `<span class="badge ${on?'green':'muted'}">${t(on?'fl_da':'fl_nu')}</span>`; }
 let TARIF_ARBITRI = { ...DEFAULT_TARIF_ARBITRI };
+// 5×5 (from 01.12.2026): referees per game, a daily administrator per game day, team managers per game in EUR; all NET
+let TARIF_ADMINISTRATOR = { zi:1200, deLa:'2026-12-01' };
+let TARIF_MANAGER = { eurMeci:8, cursEur:null, deLa:'2026-12-01' };
+function staffGross(net){ return Math.round(net/(1-TARIF_ARBITRI.retinerePct/100)*100)/100; }
 let TERENURI = DEFAULT_TERENURI.slice();
 let TRAINERS = [];
 const TRAINING_SUMA_JUCATOR = 100;
@@ -132,7 +138,7 @@ function trEnum(v, lang=LANG){ return (lang==='ru' && ENUM_RU[v]) ? ENUM_RU[v] :
 
 const I18N = {
 ro: {
-  au_sub:'Registru electronic · BSKT Cup 3×3', au_email:'E-mail', au_pass:'Parolă', au_login:'Autentificare',
+  au_sub:'Registru electronic · BSKT Cup', au_email:'E-mail', au_pass:'Parolă', au_login:'Autentificare',
   dz_title:'Verificarea zilelor (24 meciuri/zi)', dz_sub:'Fiecare zi încheiată trebuie să aibă 24 de meciuri cu rezultat și loturi pe ambele părți. Zilele cu probleme apar ca avertizare pe Tabloul de bord. O avertizare ascunsă nu mai apare, dar rămâne aici în jurnal și poate fi restabilită oricând.', dz_meciuri:(n,a)=>`${n} din ${a} meciuri cu rezultat`, dz_preMulte:(n,a)=>`${n} meciuri în loc de ${a}`, dz_dublate:(n)=>`${n} ${n===1?'meci dublat':'meciuri dublate'} (aceeași oră, aceleași echipe)`, dz_jucDubli:(n)=>`${n} ${n===1?'jucător apare':'jucători apar'} în două meciuri la aceeași oră`, dz_loturi:(n)=>`${n} ${n===1?'lot gol':'loturi goale'}`, dz_alert:(d,txt)=>`Ziua ${d}: ${txt}.`, dz_rezumat:(a,h)=>`${a} ${a===1?'avertizare activă':'avertizări active'} · ${h} ${h===1?'ascunsă':'ascunse'}`, dz_niciuna:'Toate zilele încheiate au 24 de meciuri cu rezultat și loturi complete.', dz_zileProbleme:'Zile cu probleme', dz_thZi:'Ziua', dz_thMeciuri:'Meciuri cu rezultat', dz_thLoturi:'Loturi goale', dz_thStare:'Stare', dz_thCand:'Când', dz_thActiune:'Acțiune', dz_thSituatia:'Situația atunci', dz_thMotiv:'Motiv', dz_thCont:'Cont', dz_stActiva:'activă', dz_stAscunsa:'ascunsă', dz_stSchimbata:'s-a schimbat după ascundere', dz_actAscunsa:'Ascunsă', dz_actRestabilita:'Restabilită', dz_ascunde:'Ascunde', dz_restabileste:'Restabilește', dz_vezi:'Vezi ziua', dz_jurnal:'Jurnal', dz_toate:'Toate verificările', dz_maiMulte:(n)=>`încă ${n}`, nav_verificare:'Verificare zile', dz_jurnalTitlu:'Jurnalul avertizărilor (ascunderi și restabiliri)', dz_jurnalGol:'Nicio avertizare ascunsă sau restabilită încă.', dz_motivPrompt:(d)=>`Ascundeți avertizarea pentru ${d}? Nu va mai apărea pe Tabloul de bord, dar rămâne în jurnal (Meciuri → Verificarea zilelor) și poate fi restabilită oricând.\n\nMotiv (opțional, ex. „zi liberă”):`, dz_confirmRestabilire:(d)=>`Restabiliți avertizarea pentru ${d}? Va apărea din nou pe Tabloul de bord.`, dz_seIncarca:'Se verifică zilele…', al_typeZi:'Meciuri', as_t_zi:'Meciuri',
   au_loading:'Se autentifică…', au_needBoth:'Introduceți e-mail și parolă.', au_badCreds:'E-mail sau parolă incorectă.', au_noAccess:'Acest cont nu are acces la registru.', pl_saptamana:'Săptămâna', pl_blocata:'Blocată', pl_deschisa:'Deschisă', pl_blocheaza:'Blochează', pl_deblocheaza:'Deblochează', m_arataToate:(n)=>`Arată toate (${n})`, m_arataMaiPutine:'Arată mai puține', pl_maiVechi:'mai vechi', pl_ascundeVechi:'ascunde', pl_saptVechiTitlu:'Săptămânile mai vechi din perioada aleasă', pl_confirmBlocare:(s)=>`Blocați săptămâna ${s}? După blocare, nimeni nu mai poate modifica meciurile, scorurile și loturile ei — nici manual, nici tabelul Google, nici site-ul.`, pl_confirmDeblocare:(s)=>`ATENȚIE: săptămâna ${s} este blocată. Deblocarea permite din nou modificări ale meciurilor, loturilor și plăților ei (manual, din tabel și de pe site). Deblocați?`, pl_blocataTitlu:'Săptămâna acestui meci este blocată. Deblocați-o din Plăți pentru a face modificări.', al_typeSync:'Tabel', al_tabelNume:(n)=>`${n} nume din tabelul Google așteaptă confirmare (Setări → Tabel Google). Loturile cu aceste nume nu se importă până atunci.`, tb_title:'Tabel Google (meciuri, loturi, rating)', tb_sub:'Tabelul este sursa principală: rezultatele (foaia Results), loturile (foile PD_zz.ll.aaaa), ratingul și echipa jucătorilor (Player data). Site-ul 3x3.bsktcup.com rămâne rezervă. Ce modificați manual în aplicație rămâne așa — sincronizarea nu suprascrie modificările manuale și nu recreează meciurile șterse. Săptămânile blocate nu se modifică deloc.', tb_neconfigurat:'Tabelul nu este conectat încă — urmați pașii de mai jos.', tb_ultima:'Ultima sincronizare:', tb_niciodata:'Conectat, încă nesincronizat.', tb_meciuriTabel:'meciuri în tabel', tb_conflicte:'diferențe păstrate manual', tb_loturiAsteapta:'loturi așteaptă nume', tb_simuleaza:'Simulează (fără modificări)', tb_conectare:'Conectarea tabelului', tb_pas1:'În tabel: Extensii → Apps Script → <b>+ lângă „Fișiere” → Script</b>, numiți-l „bskt-registru-sync”, lipiți scriptul în acest fișier NOU → Salvare. <b>Nu ștergeți și nu modificați scripturile care există deja</b> (de ex. updatePlayerData).', tb_pas2:'Generați cheia secretă și puneți-o în Apps Script → Setări proiect → Proprietăți script: <b>CHEIE</b> = cheia de mai jos.', tb_pas3:'În Apps Script: Implementare → Implementare nouă → Aplicație web → Execută ca: Eu → Acces: Oricine → Implementare → autorizați.', tb_pas4:'Copiați linkul aplicației web (…/exec) și salvați-l aici:', tb_faraCheie:'nicio cheie generată', tb_arata:'Arată', tb_ascunde:'Ascunde', tb_genereazaCheie:'Generează cheia', tb_cheieNoua:'Cheie nouă', tb_confirmCheieNoua:'Generați o cheie nouă? Cea veche nu va mai funcționa: trebuie pusă și cheia nouă în Apps Script (Proprietăți script → CHEIE).', tb_numeTitlu:'Nume din tabel de confirmat', tb_numeSub:'Numele potrivite exact se leagă automat. Pentru celelalte alegeți jucătorul din registru (propunerea e deja selectată) sau creați un jucător nou. Alegerea se memorează.', tb_numeNiciunul:'Niciun nume de confirmat.', tb_alegeJucator:'Alegeți jucătorul din registru', tb_leaga:'Leagă', tb_jucatorNou:'Jucător nou', tb_numePrenume:'Completați numele și prenumele jucătorului nou.', tb_confirmNou:(n)=>`Creați jucătorul nou „${n}”? Fișa personală (IDNP, act etc.) se completează ulterior din profilul lui.`, tb_legate:(n)=>`Nume legate (${n}) — verificați sau schimbați`, tb_inTabel:'În tabel', tb_inRegistru:'În registru', tb_st_auto:'automat', tb_st_confirmat:'confirmat', tb_st_nou:'creat nou', tb_schimba:'Schimbă', tb_eroare:'Sincronizarea cu tabelul a eșuat:', tb_raport:'Sincronizare cu tabelul', tb_raportSimulare:'Simulare — nimic nu a fost modificat', tb_simulareNota:'Aceasta este doar o simulare: arată ce s-ar schimba. Nimic nu a fost salvat.', tb_noi:'meciuri noi', tb_actualizate:'meciuri actualizate', tb_loturiSchimbate:'loturi completate', tb_r_nume_noi:'Nume noi de confirmat', tb_r_conflicte:'Modificate manual (păstrate)', tb_r_blocate:'În săptămâni blocate (neschimbate)', tb_r_loturi_in_asteptare:'Loturi care așteaptă confirmarea unor nume', tb_r_schimbari:'Schimbări', tb_r_echipe_necunoscute:'Echipe necunoscute', tb_r_erori:'Erori', tb_aplicatia:'aplicația', tb_tabelul:'tabelul', tb_nou:'nou', tb_inchide:'Închide', tb_ultimaTabel:'Ultima sincronizare cu tabelul Google:', tb_azi:'azi', tb_syncCuTabelul:'Sincronizează cu tabelul', tb_syncScurt:'Sincronizează', tb_syncTitlu:'Preia acum meciurile, loturile și ratingurile din tabelul Google', tb_tSincronizat:'Sincronizat:', tb_tLaZi:'Totul este la zi cu tabelul.', tb_tLoturi:(n)=>`${n} ${n===1?'lot':'loturi'}`, tb_tMeciuri:(n)=>`${n} ${n===1?'meci actualizat':'meciuri actualizate'}`, tb_tNume:(n)=>`${n} nume de confirmat (Setări)`, tb_tConflicte:(n)=>`${n} ${n===1?'modificare manuală păstrată':'modificări manuale păstrate'}`, tb_tRaport:'Raport', tb_numeDeConfirmat:'nume de confirmat', tb_badgeTabel:'Tabel', tb_dinTabelTitlu:'Rezultat și lot din tabelul Google', tb_badgeManual:'modificat manual', tb_manualTitlu:'Acest meci a fost modificat manual după sincronizare; tabelul și site-ul nu îl mai suprascriu.', tb_preia:'Preia din tabel', tb_confirmPreia:'Renunțați la modificările manuale ale acestui meci și preluați din nou scorul și loturile din tabel?', iv2_title:'Creează-ți contul', iv2_nume:'Nume afișat', iv2_numePh:'ex. Ion Popescu', iv2_passPh:'minim 8 caractere', iv2_pass2:'Confirmă parola', iv2_btn:'Creează contul', iv2_checking:'Se verifică linkul…', iv2_role:(rol,exp)=>`Acces: ${rol} · linkul expiră la ${exp}`, iv2_errInvalid:'Linkul nu este valid. Cereți administratorului un link nou.', iv2_errUsed:'Acest link a fost deja folosit. Fiecare link creează un singur cont.', iv2_errExpired:'Linkul a expirat. Cereți administratorului un link nou.', iv2_errCancelled:'Linkul a fost anulat de administrator.', iv2_errEmailExists:'Există deja un cont cu acest e-mail. Autentificați-vă cu el sau folosiți alt e-mail.', iv2_errEmail:'Introduceți o adresă de e-mail validă.', iv2_errPassword:'Parola trebuie să aibă cel puțin 8 caractere.', iv2_errName:'Introduceți numele (cel puțin 2 caractere).', iv2_errMismatch:'Parolele nu coincid.', iv2_errServer:'Eroare la server. Încercați din nou peste câteva minute.', iv2_creating:'Se creează contul…', iv2_done:'Contul a fost creat. Se intră în registru…', iv2_doneLogin:'Contul a fost creat. Autentificați-vă cu e-mailul și parola alese.', st_inv_title:'Linkuri de înregistrare', st_inv_sub:'Generați un link de unică folosință și trimiteți-l persoanei: își alege numele, e-mailul și parola și primește contul cu rolul ales. Linkul funcționează o singură dată și expiră după perioada aleasă.', st_inv_rol:'Rol', st_inv_rolAsistent:'Asistent (vede registrul, completează loturi)', st_inv_rolAdmin:'Administrator (acces complet)', st_inv_rolAsistentScurt:'Asistent', st_inv_rolAdminScurt:'Administrator', st_inv_limba:'Limba paginii', st_inv_zile:'Valabil', st_inv_btn:'Generează link', st_inv_copy:'Copiază', st_inv_copied:'Copiat ✓', st_inv_once:'Copiați linkul acum: din motive de securitate nu mai poate fi afișat după ce părăsiți pagina. Dacă îl pierdeți, anulați-l și generați altul.', st_inv_thCreat:'Creat', st_inv_thExpira:'Expiră', st_inv_thCont:'Cont creat', st_inv_activa:'activ', st_inv_folosita:'folosit', st_inv_expirata:'expirat', st_inv_anulata:'anulat', st_inv_anuleaza:'Anulează', st_inv_none:'Niciun link generat încă.', st_inv_confirmAdmin:'Linkul va crea un cont de ADMINISTRATOR cu acces complet (plăți, setări, corecții). Continuați?', st_inv_confirmAnulare:'Anulați acest link? Nu va mai putea fi folosit.',
   au_emailPh:'nume@exemplu.com', au_passPh:'••••••••',
@@ -465,7 +471,7 @@ ro: {
   nav_statistici:'Statistici jucători',
 },
 ru: {
-  au_sub:'Электронный журнал · BSKT Cup 3×3', au_email:'Эл. почта', au_pass:'Пароль', au_login:'Войти',
+  au_sub:'Электронный журнал · BSKT Cup', au_email:'Эл. почта', au_pass:'Пароль', au_login:'Войти',
   dz_title:'Проверка дней (24 матча в день)', dz_sub:'В каждый завершённый день должно быть 24 матча с результатом и составы у обеих команд. Дни с проблемами показываются как предупреждение на Главной. Скрытое предупреждение больше не появляется, но остаётся здесь в журнале и может быть восстановлено в любой момент.', dz_meciuri:(n,a)=>`${n} из ${a} матчей с результатом`, dz_preMulte:(n,a)=>`${n} матчей вместо ${a}`, dz_dublate:(n)=>`задвоенных матчей: ${n} (то же время, те же команды)`, dz_jucDubli:(n)=>`игроков в двух матчах одновременно: ${n}`, dz_loturi:(n)=>`пустых составов: ${n}`, dz_alert:(d,txt)=>`День ${d}: ${txt}.`, dz_rezumat:(a,h)=>`активных предупреждений: ${a} · скрытых: ${h}`, dz_niciuna:'Во все завершённые дни 24 матча с результатом и полными составами.', dz_zileProbleme:'Дни с проблемами', dz_thZi:'День', dz_thMeciuri:'Матчей с результатом', dz_thLoturi:'Пустых составов', dz_thStare:'Статус', dz_thCand:'Когда', dz_thActiune:'Действие', dz_thSituatia:'Ситуация тогда', dz_thMotiv:'Причина', dz_thCont:'Аккаунт', dz_stActiva:'активно', dz_stAscunsa:'скрыто', dz_stSchimbata:'изменилось после скрытия', dz_actAscunsa:'Скрыто', dz_actRestabilita:'Восстановлено', dz_ascunde:'Скрыть', dz_restabileste:'Восстановить', dz_vezi:'Открыть день', dz_jurnal:'Журнал', dz_toate:'Все проверки', dz_maiMulte:(n)=>`ещё ${n}`, nav_verificare:'Проверка дней', dz_jurnalTitlu:'Журнал предупреждений (скрытия и восстановления)', dz_jurnalGol:'Пока ни одно предупреждение не скрывалось и не восстанавливалось.', dz_motivPrompt:(d)=>`Скрыть предупреждение за ${d}? Оно больше не появится на Главной, но останется в журнале (Матчи → Проверка дней) и его можно восстановить в любой момент.\n\nПричина (необязательно, напр. «выходной»):`, dz_confirmRestabilire:(d)=>`Восстановить предупреждение за ${d}? Оно снова появится на Главной.`, dz_seIncarca:'Проверка дней…', al_typeZi:'Матчи', as_t_zi:'Матчи',
   au_loading:'Вход…', au_needBoth:'Введите эл. почту и пароль.', au_badCreds:'Неверная эл. почта или пароль.', au_noAccess:'У этой учётной записи нет доступа к реестру.', pl_saptamana:'Неделя', pl_blocata:'Заблокирована', pl_deschisa:'Открыта', pl_blocheaza:'Заблокировать', pl_deblocheaza:'Разблокировать', m_arataToate:(n)=>`Показать все (${n})`, m_arataMaiPutine:'Свернуть', pl_maiVechi:'старше', pl_ascundeVechi:'скрыть', pl_saptVechiTitlu:'Более старые недели выбранного периода', pl_confirmBlocare:(s)=>`Заблокировать неделю ${s}? После блокировки никто не сможет изменить её матчи, счёт и составы — ни вручную, ни из Google-таблицы, ни с сайта.`, pl_confirmDeblocare:(s)=>`ВНИМАНИЕ: неделя ${s} заблокирована. Разблокировка снова разрешит изменять её матчи, составы и выплаты (вручную, из таблицы и с сайта). Разблокировать?`, pl_blocataTitlu:'Неделя этого матча заблокирована. Разблокируйте её в разделе «Выплаты», чтобы вносить изменения.', al_typeSync:'Таблица', al_tabelNume:(n)=>`${n} имён из Google-таблицы ждут подтверждения (Настройки → Google-таблица). Составы с этими именами до тех пор не импортируются.`, tb_title:'Google-таблица (матчи, составы, рейтинг)', tb_sub:'Таблица — основной источник: результаты (лист Results), составы (листы PD_дд.мм.гггг), рейтинг и команда игроков (Player data). Сайт 3x3.bsktcup.com остаётся резервным. То, что вы меняете вручную в приложении, сохраняется — синхронизация не перезаписывает ручные изменения и не восстанавливает удалённые матчи. Заблокированные недели не меняются вообще.', tb_neconfigurat:'Таблица ещё не подключена — выполните шаги ниже.', tb_ultima:'Последняя синхронизация:', tb_niciodata:'Подключено, ещё не синхронизировано.', tb_meciuriTabel:'матчей в таблице', tb_conflicte:'ручных отличий сохранено', tb_loturiAsteapta:'составов ждут имён', tb_simuleaza:'Проверить (без изменений)', tb_conectare:'Подключение таблицы', tb_pas1:'В таблице: Расширения → Apps Script → <b>+ рядом с «Файлы» → Скрипт</b>, назовите его «bskt-registru-sync», вставьте скрипт в этот НОВЫЙ файл → Сохранить. <b>Не удаляйте и не меняйте уже существующие скрипты</b> (например, updatePlayerData).', tb_pas2:'Создайте секретный ключ и укажите его в Apps Script → Настройки проекта → Свойства скрипта: <b>CHEIE</b> = ключ ниже.', tb_pas3:'В Apps Script: Начать развёртывание → Новое развёртывание → Веб-приложение → Запуск от: Меня → Доступ: Все → Развернуть → разрешите доступ.', tb_pas4:'Скопируйте ссылку веб-приложения (…/exec) и сохраните её здесь:', tb_faraCheie:'ключ не создан', tb_arata:'Показать', tb_ascunde:'Скрыть', tb_genereazaCheie:'Создать ключ', tb_cheieNoua:'Новый ключ', tb_confirmCheieNoua:'Создать новый ключ? Старый перестанет работать: новый ключ нужно указать и в Apps Script (Свойства скрипта → CHEIE).', tb_numeTitlu:'Имена из таблицы для подтверждения', tb_numeSub:'Точно совпадающие имена связываются автоматически. Для остальных выберите игрока из реестра (предложение уже выбрано) или создайте нового. Выбор запоминается.', tb_numeNiciunul:'Нет имён для подтверждения.', tb_alegeJucator:'Выберите игрока из реестра', tb_leaga:'Связать', tb_jucatorNou:'Новый игрок', tb_numePrenume:'Укажите фамилию и имя нового игрока.', tb_confirmNou:(n)=>`Создать нового игрока «${n}»? Личную карточку (IDNP, документ и т. д.) заполните позже в его профиле.`, tb_legate:(n)=>`Связанные имена (${n}) — проверить или изменить`, tb_inTabel:'В таблице', tb_inRegistru:'В реестре', tb_st_auto:'автоматически', tb_st_confirmat:'подтверждено', tb_st_nou:'создан новый', tb_schimba:'Изменить', tb_eroare:'Синхронизация с таблицей не удалась:', tb_raport:'Синхронизация с таблицей', tb_raportSimulare:'Проверка — ничего не изменено', tb_simulareNota:'Это только проверка: показано, что изменилось бы. Ничего не сохранено.', tb_noi:'новых матчей', tb_actualizate:'обновлённых матчей', tb_loturiSchimbate:'заполненных составов', tb_r_nume_noi:'Новые имена для подтверждения', tb_r_conflicte:'Изменено вручную (сохранено)', tb_r_blocate:'В заблокированных неделях (без изменений)', tb_r_loturi_in_asteptare:'Составы, ожидающие подтверждения имён', tb_r_schimbari:'Изменения', tb_r_echipe_necunoscute:'Неизвестные команды', tb_r_erori:'Ошибки', tb_aplicatia:'приложение', tb_tabelul:'таблица', tb_nou:'новый', tb_inchide:'Закрыть', tb_ultimaTabel:'Последняя синхронизация с Google-таблицей:', tb_azi:'сегодня', tb_syncCuTabelul:'Синхронизировать с таблицей', tb_syncScurt:'Синхронизировать', tb_syncTitlu:'Сейчас взять матчи, составы и рейтинги из Google-таблицы', tb_tSincronizat:'Синхронизировано:', tb_tLaZi:'Всё совпадает с таблицей.', tb_tLoturi:(n)=>`составов: ${n}`, tb_tMeciuri:(n)=>`обновлено матчей: ${n}`, tb_tNume:(n)=>`имён для подтверждения: ${n} (Настройки)`, tb_tConflicte:(n)=>`ручных изменений сохранено: ${n}`, tb_tRaport:'Отчёт', tb_numeDeConfirmat:'имён для подтверждения', tb_badgeTabel:'Таблица', tb_dinTabelTitlu:'Результат и состав из Google-таблицы', tb_badgeManual:'изменён вручную', tb_manualTitlu:'Этот матч изменён вручную после синхронизации; таблица и сайт его больше не перезаписывают.', tb_preia:'Взять из таблицы', tb_confirmPreia:'Отменить ручные изменения этого матча и снова взять счёт и составы из таблицы?', iv2_title:'Создайте учётную запись', iv2_nume:'Отображаемое имя', iv2_numePh:'напр. Иван Попеску', iv2_passPh:'минимум 8 символов', iv2_pass2:'Повторите пароль', iv2_btn:'Создать учётную запись', iv2_checking:'Проверка ссылки…', iv2_role:(rol,exp)=>`Доступ: ${rol} · ссылка действует до ${exp}`, iv2_errInvalid:'Ссылка недействительна. Попросите администратора прислать новую.', iv2_errUsed:'Эта ссылка уже использована. Каждая ссылка создаёт только одну учётную запись.', iv2_errExpired:'Срок действия ссылки истёк. Попросите администратора прислать новую.', iv2_errCancelled:'Ссылка отменена администратором.', iv2_errEmailExists:'Учётная запись с этой почтой уже существует. Войдите с ней или используйте другую почту.', iv2_errEmail:'Введите корректный адрес эл. почты.', iv2_errPassword:'Пароль должен содержать не менее 8 символов.', iv2_errName:'Введите имя (не менее 2 символов).', iv2_errMismatch:'Пароли не совпадают.', iv2_errServer:'Ошибка сервера. Попробуйте ещё раз через несколько минут.', iv2_creating:'Создание учётной записи…', iv2_done:'Учётная запись создана. Вход в реестр…', iv2_doneLogin:'Учётная запись создана. Войдите, используя выбранные почту и пароль.', st_inv_title:'Ссылки для регистрации', st_inv_sub:'Создайте одноразовую ссылку и отправьте её человеку: он вводит имя, почту и пароль и получает учётную запись с выбранной ролью. Ссылка работает один раз и истекает через выбранный срок.', st_inv_rol:'Роль', st_inv_rolAsistent:'Ассистент (видит реестр, заполняет составы)', st_inv_rolAdmin:'Администратор (полный доступ)', st_inv_rolAsistentScurt:'Ассистент', st_inv_rolAdminScurt:'Администратор', st_inv_limba:'Язык страницы', st_inv_zile:'Действует', st_inv_btn:'Создать ссылку', st_inv_copy:'Копировать', st_inv_copied:'Скопировано ✓', st_inv_once:'Скопируйте ссылку сейчас: из соображений безопасности после ухода со страницы её нельзя будет показать снова. Если потеряете — отмените её и создайте новую.', st_inv_thCreat:'Создана', st_inv_thExpira:'Истекает', st_inv_thCont:'Созданная учётная запись', st_inv_activa:'активна', st_inv_folosita:'использована', st_inv_expirata:'истекла', st_inv_anulata:'отменена', st_inv_anuleaza:'Отменить', st_inv_none:'Ссылок пока нет.', st_inv_confirmAdmin:'Ссылка создаст учётную запись АДМИНИСТРАТОРА с полным доступом (выплаты, настройки, исправления). Продолжить?', st_inv_confirmAnulare:'Отменить эту ссылку? Ею больше нельзя будет воспользоваться.',
   au_emailPh:'name@example.com', au_passPh:'••••••••',
@@ -821,18 +827,33 @@ Object.assign(I18N.ro, {
   ec_title:'Echipe', ec_sub:'Echipele BSKT Cup, componența și bilanțul lor (victorii–înfrângeri, diferența de puncte pe meci).',
   ec_addTitle:'Echipă nouă', ec_nume:'Denumire', ec_numePh:'ex. Orbit Basket', ec_culoare:'Culoare', ec_culoareHex:'Culoare (hex, ex. #8E2236)',
   ed_edit:'Editează', ed_editTitle:'Corectează înregistrarea (doar administrator)', ed_needParticipant:'Alegeți persoana.', ed_needField:(f)=>`Completați câmpul „${f}”.`, ed_badNumber:(f)=>`Valoare invalidă pentru „${f}”.`, ed_badDate:(f)=>`Dată invalidă pentru „${f}”.`, ed_noPermission:'nu aveți permisiunea necesară.', ed_sumaJucator:'Sumă jucător (MDL)', ed_sumaAntrenor:'Sumă antrenor (MDL)', ed_actiuni:'Acțiuni întreprinse', ed_dataSolutionare:'Data soluționării', ed_faraJucator:'— fără jucător (subiect general) —', ed_inventarHint:'Aici se corectează datele articolului și stocul inițial. Intrările și ieșirile se corectează din formularul de mișcări de mai sus, ca să rămână în istoric.', mt_editTitle:'Editează meciul', mt_addSlot:'jucător', mt_prelungiri:'Prelungiri (OT)', mt_prelungiriDa:'Decis în prelungiri', mt_loturi:'Loturi', mt_rosterHint:'Lotul stabilește plățile: la salvare, plata fiecărui jucător se recalculează după tarifele valabile la data meciului.', mt_siteLocked:'Data, ora, echipele și scorul vin de pe 3x3.bsktcup.com și nu se modifică aici. Numărul, terenul, arbitrul, observațiile și loturile se pot corecta.',
+  tb_sub5:'Tabelul 5×5 (BSKT CUP 5×5 Chișinău) este sursa: rezultatele cu sferturi și prelungiri (Results), loturile de 6 cu rezerva și arbitrii (foile zz.ll.aaaa), ratingul (Player data). Meciurile TEST se plătesc; cele anulate nu. Modificările manuale rămân, meciurile șterse nu se recreează, săptămânile blocate nu se ating.',
+  tb_pas1_5:'În tabelul 5×5: Extensii → Apps Script → <b>+ lângă „Fișiere” → Script</b>, numiți-l „bskt-registru-sync-5x5”, lipiți scriptul în acest fișier NOU → Salvare. Scriptul doar citește tabelul. <b>Nu ștergeți și nu modificați scripturile care există deja.</b>',
+  sf_tab:'Administratori și manageri', sf_administrator:'Administrator de zi', sf_zile:'Zile', sf_care:'Zilele', sf_manager:'Manager',
+  sf_regulaAdmin:(s,d)=>`Administratorul de zi: ${s} MDL net pe zi de serviciu (din ${d}), după schimburile înregistrate.`,
+  sf_zileFaraAdmin:(n,z)=>`Zile de joc fără administrator de serviciu înregistrat (${n}): ${z}.`,
+  sf_niciunAdmin:(n,s)=>`Niciun schimb de administrator înregistrat în perioadă. Zile de joc: ${n} × tarif = ${s} MDL net de împărțit.`,
+  sf_regulaManager:(s,d)=>`Managerul echipei: ${s} EUR net pe fiecare meci jucat de echipă (din ${d}).`,
+  sf_curs:(c)=>`Curs: 1 EUR = ${c} MDL.`, sf_faraCurs:'Cursul EUR nu e setat: sumele în MDL apar după ce se completează.',
+  sf_neatribuit:'neatribuit', sf_niciunMeci:'Niciun meci jucat în perioadă.',
+  sf_hint:'Se numără meciurile jucate și cele de test (nu cele anulate sau programate). Managerii echipelor încă nu sunt înregistrați.', ar_tMeci:(d)=>`MDL net pe meci (5×5, din ${d})`,
+  sz_titlu:'Sezonul afișat: echipele, meciurile și statisticile sezonului ales. Datele 3×3 rămân ca istoric.', sz_istoric:'istoric', sz_curent:'curent',
+  mt_stTest:'Test', mt_stTestTitlu:'Meci de test: se plătește, dar nu intră în statistici', mt_stAnulat:'Anulat', mt_stAnulatTitlu:'Meci anulat: nu se joacă și nu se plătește',
+  mt_sferturi:'Sferturi', mt_prel:'Prel.', mt_nuAIntrat:'n-a intrat', mt_nuAIntratTitlu:'Rezerva nu a intrat în teren în acest meci', mt_arbitri:'Arbitri', mt_status:'Stare meci',
+  mt_stJucat:'Jucat', mt_stProgramat:'Programat', mt_aIntrat:'a intrat',
+  mt_needPlayers5:'În 5×5 fiecare echipă are cel puțin 5 jucători.', mt_jucatFaraScor:'Un meci „Jucat” are nevoie de scor.',
   mt_dupaMiezulNoptii:'după miezul nopții', mt_dupaMiezulNoptiiTitlu:(zi,urm)=>`Jucat pe ${urm}, după miezul nopții. Face parte din ziua de joc ${zi} (seara care a început la 18:00).`, ec_forma:'Formă', ec_formaV:'V', ec_formaI:'Î', ec_puncteTitlu:'Puncte marcate : primite', mt_dinSiteTitlu:'Rezultat oficial preluat automat de pe 3x3.bsktcup.com', mt_programat:'Programat', mt_syncSursa:'Rezultatele se preiau automat de pe', mt_syncUltima:'ultima sincronizare', mt_syncNiciodata:'încă nesincronizat', mt_syncAcum:'Sincronizează acum', mt_syncRuleaza:'Se sincronizează…', mt_syncEroare:'Sincronizarea a eșuat:',
   ec_btnAdd:'+ Creează echipa', ec_perMeci:'meci', ec_faraMeciuri:'Fără meciuri încă', ec_faraJucatori:'Niciun jucător în echipă.',
   ec_adaugaJucator:'Adaugă un jucător…', ec_edit:'Editează', ec_ramaneActiva:'Echipa rămâne activă? (OK = da, Anulează = inactivă)',
   ec_faraEchipa:'Fără echipă',
-  mt_title:'Meciuri', mt_sub:'Meciurile 3×3 ale zilei: echipele, componența (căpitan / jucători / rezervă) și scorul. Plata fiecărui jucător se calculează automat din tarife.',
+  mt_title:'Meciuri', mt_sub:'Meciurile zilei: echipele, componența (căpitan / jucători / rezervă) și scorul. Plata fiecărui jucător se calculează automat din tarife.',
   mt_ziua:'Ziua de joc', mt_platiZi:'Plăți nete în ziua aleasă', mt_addTitle:'Înregistrare meci',
   mt_nr:'Meci #', mt_ora:'Ora', mt_teren:'Teren', mt_echipaA:'Echipa A', mt_echipaB:'Echipa B', mt_scor:'Scor (opțional, se poate completa după meci)',
   mt_altiJucatori:'Alți jucători', mt_regulaCapitan:'Căpitanul se propune automat: jucătorul cu cel mai mare rating din lot. Poate fi schimbat manual.',
   mt_btnSave:'Salvează meciul', mt_none:'Niciun meci înregistrat în această zi.', mt_faraLot:'Lot neînregistrat',
   mt_scorBtn:'Scor', mt_needTeams:'Alegeți două echipe diferite.', mt_needPlayers:'Fiecare echipă are nevoie de cel puțin 3 jucători.',
   mt_unCapitan:'O echipă poate avea un singur căpitan în meci.', mt_dublura:'Același jucător apare de două ori în meci.',
-  mt_egal:'În 3×3 nu există egalitate — corectați scorul.', mt_confirmDelete:(n)=>`Ștergeți meciul #${n??''} împreună cu loturile și plățile lui?`,
+  mt_egal:'Un meci de baschet nu se termină la egalitate — corectați scorul.', mt_confirmDelete:(n)=>`Ștergeți meciul #${n??''} împreună cu loturile și plățile lui?`,
   pl_title:'Plăți', pl_sub:'Remunerarea echipelor — net și brut (15%). Pentru freelanceri compania plătește brutul necesar (jucătorul achită reținerea de 15% și rămâne cu netul); pentru ceilalți plătește netul. Deducerile (spălătorie, daune) se scad din suma de plată.',
    pe_btn:'Descarcă Excel', pe_btnSub:'alegi perioada și cine intră', pe_title:'Descarcă plățile în Excel', pe_perioada:'Perioada', pe_lunaTrecuta:'Luna trecută', pe_perioadaAfisata:'Perioada de pe ecran', pe_cine:'Cine intră în document', pe_toti:'Toți', pe_doarFl:'Doar freelanceri', pe_faraFl:'Doar non-freelanceri', pe_echipa:'Echipă', pe_toateEchipele:'Toate echipele', pe_jucator:'Jucător', pe_totiJucatorii:'Toți jucătorii', pe_doarDed:'Doar cei cu rețineri (spălătorie, daune, antrenamente)', pe_document:'Cum arată documentul', pe_coloaneZile:'O coloană cu suma pentru fiecare zi', pe_sortare:'Ordinea rândurilor', pe_sNume:'Alfabetic', pe_sEchipa:'Pe echipe', pe_sPlata:'Suma de plată ↓', pe_sMeciuri:'Nr. de meciuri ↓', pe_inDocument:'În document', pe_jucatori:(n)=>`${n} ${n===1?'jucător':'jucători'}`, pe_meciuri:(n)=>`${n} ${n===1?'meci':'meciuri'}`, pe_dePlata:'de plată', pe_gol:'Niciun jucător nu corespunde filtrelor — alege altă perioadă sau alt filtru.', pe_calc:'Se calculează…', pe_faraScor:(n)=>n===1?'1 meci fără scor în perioadă — nu intră la plată până nu are rezultat.':`${n} meciuri fără scor în perioadă — nu intră la plată până nu au rezultat.`, pe_descarca:'Descarcă Excel', pe_fFl:'doar freelanceri', pe_fNonFl:'doar non-freelanceri', pe_fDed:'doar cu rețineri', pl_saptCurenta:'Săptămâna curentă', pl_saptTrecuta:'Săptămâna trecută', pl_lunaCurenta:'Luna curentă',
   pl_meciuri:'Meciuri jucate', pl_faraScor:'fără scor', pl_jucatori:'Jucători plătiți', pl_fondNet:'Fond net (MDL)', pl_brut:'Brut',
@@ -867,7 +888,7 @@ Object.assign(I18N.ro, {
   fi_experienta:'experiența competiții sportive / profesioniste', fi_contactePariuri:'contacte implicate în pariuri pe sport', fi_experientaPariere:'experiența personală pariere pe sport',
   fi_caracteristica:'caracteristica generală a jucătorului (de la agentul sportiv sau recomandator)',
   fi_informat:'informat despre cerințele și regulile de securitate în activitatea sportivă', fi_acord:'și-a exprimat acordul pentru prelucrarea datelor cu caracter personal',
-  fi_comentarii:'comentarii', fi_pdfTitlu:'FIȘA PERSONALĂ', fi_pdfSub:'a sportivului · BSKT Cup 3×3', fi_pdfGenerat:'generat la', ar_fisaTitle:'Fișa personală a arbitrului', ar_pdfSub:'a arbitrului · BSKT Cup 3×3', ar_telegram:'Telegram', ar_categorie:'categoria de arbitru (FIBA, națională, fără categorie…)', ar_experienta:'experiența de arbitraj', ar_experienta3x3:'experiență în 3×3', ar_functii:'funcții pe care le poate îndeplini (arbitru pe teren, secretar, cronometru)', ar_disponibilitate:'disponibilitate obișnuită (zile și ore)', ar_zile:'câte zile pe săptămână', ar_limbi:'limbi vorbite',
+  fi_comentarii:'comentarii', fi_pdfTitlu:'FIȘA PERSONALĂ', fi_pdfSub:'a sportivului · BSKT Cup', fi_pdfGenerat:'generat la', ar_fisaTitle:'Fișa personală a arbitrului', ar_pdfSub:'a arbitrului · BSKT Cup 3×3', ar_telegram:'Telegram', ar_categorie:'categoria de arbitru (FIBA, națională, fără categorie…)', ar_experienta:'experiența de arbitraj', ar_experienta3x3:'experiență în 3×3', ar_functii:'funcții pe care le poate îndeplini (arbitru pe teren, secretar, cronometru)', ar_disponibilitate:'disponibilitate obișnuită (zile și ore)', ar_zile:'câte zile pe săptămână', ar_limbi:'limbi vorbite',
   stx_personal:'Personal de serviciu', stx_personalSub:'Numele dintre care se alege la pornirea unui schimb pe contul de locație.',
   stx_numeAngajat:'Nume și prenume', stx_numeAngajatPh:'ex. Popescu Ion', stx_scoate:'Scoate', stx_personalNone:'Niciun angajat adăugat încă — adăugați cel puțin unul pentru a putea porni schimburi.',
   stx_confirmDezactivare:(n)=>`Scoateți ${n} din personalul de serviciu? Istoricul rămâne în registru.`,
@@ -895,18 +916,33 @@ Object.assign(I18N.ru, {
   ec_title:'Команды', ec_sub:'Команды BSKT Cup, их состав и баланс (победы–поражения, разница очков за матч).',
   ec_addTitle:'Новая команда', ec_nume:'Название', ec_numePh:'напр. Orbit Basket', ec_culoare:'Цвет', ec_culoareHex:'Цвет (hex, напр. #8E2236)',
   ed_edit:'Изменить', ed_editTitle:'Исправить запись (только администратор)', ed_needParticipant:'Выберите человека.', ed_needField:(f)=>`Заполните поле «${f}».`, ed_badNumber:(f)=>`Неверное значение в поле «${f}».`, ed_badDate:(f)=>`Неверная дата в поле «${f}».`, ed_noPermission:'нет необходимых прав.', ed_sumaJucator:'Сумма игрока (MDL)', ed_sumaAntrenor:'Сумма тренера (MDL)', ed_actiuni:'Принятые меры', ed_dataSolutionare:'Дата решения', ed_faraJucator:'— без игрока (общая тема) —', ed_inventarHint:'Здесь исправляются данные товара и начальный остаток. Приход и расход исправляются через форму операций выше, чтобы они остались в истории.', mt_editTitle:'Изменить матч', mt_addSlot:'игрок', mt_prelungiri:'Овертайм (OT)', mt_prelungiriDa:'Решён в овертайме', mt_loturi:'Составы', mt_rosterHint:'Состав определяет выплаты: при сохранении выплата каждого игрока пересчитывается по тарифам на дату матча.', mt_siteLocked:'Дата, время, команды и счёт берутся с 3x3.bsktcup.com и здесь не меняются. Номер, площадку, судью, примечания и составы можно исправить.',
+  tb_sub5:'Таблица 5×5 (BSKT CUP 5×5 Chișinău) — источник: результаты с четвертями и овертаймами (Results), составы по 6 с запасным и судьи (листы дд.мм.гггг), рейтинг (Player data). TEST-матчи оплачиваются, отменённые — нет. Ручные изменения сохраняются, удалённые матчи не восстанавливаются, заблокированные недели не трогаются.',
+  tb_pas1_5:'В таблице 5×5: Расширения → Apps Script → <b>+ рядом с «Файлы» → Скрипт</b>, назовите его «bskt-registru-sync-5x5», вставьте скрипт в этот НОВЫЙ файл → Сохранить. Скрипт только читает таблицу. <b>Не удаляйте и не меняйте уже существующие скрипты.</b>',
+  sf_tab:'Администраторы и менеджеры', sf_administrator:'Дежурный администратор', sf_zile:'Дни', sf_care:'Дни', sf_manager:'Менеджер',
+  sf_regulaAdmin:(s,d)=>`Дежурный администратор: ${s} MDL нетто за день дежурства (с ${d}), по записанным сменам.`,
+  sf_zileFaraAdmin:(n,z)=>`Игровые дни без записанного дежурного администратора (${n}): ${z}.`,
+  sf_niciunAdmin:(n,s)=>`За период нет записанных смен администраторов. Игровых дней: ${n} × тариф = ${s} MDL нетто.`,
+  sf_regulaManager:(s,d)=>`Менеджер команды: ${s} EUR нетто за каждый сыгранный матч команды (с ${d}).`,
+  sf_curs:(c)=>`Курс: 1 EUR = ${c} MDL.`, sf_faraCurs:'Курс EUR не задан: суммы в MDL появятся после его ввода.',
+  sf_neatribuit:'не назначен', sf_niciunMeci:'За период нет сыгранных матчей.',
+  sf_hint:'Считаются сыгранные и тестовые матчи (не отменённые и не запланированные). Менеджеры команд ещё не записаны.', ar_tMeci:(d)=>`MDL нетто за матч (5×5, с ${d})`,
+  sz_titlu:'Показанный сезон: команды, матчи и статистика выбранного сезона. Данные 3×3 остаются как история.', sz_istoric:'история', sz_curent:'текущий',
+  mt_stTest:'Тест', mt_stTestTitlu:'Тестовый матч: оплачивается, но не входит в статистику', mt_stAnulat:'Отменён', mt_stAnulatTitlu:'Матч отменён: не играется и не оплачивается',
+  mt_sferturi:'Четверти', mt_prel:'ОТ', mt_nuAIntrat:'не выходил', mt_nuAIntratTitlu:'Запасной не выходил на площадку в этом матче', mt_arbitri:'Судьи', mt_status:'Статус матча',
+  mt_stJucat:'Сыгран', mt_stProgramat:'Запланирован', mt_aIntrat:'выходил',
+  mt_needPlayers5:'В 5×5 у каждой команды минимум 5 игроков.', mt_jucatFaraScor:'Для статуса «Сыгран» нужен счёт.',
   mt_dupaMiezulNoptii:'после полуночи', mt_dupaMiezulNoptiiTitlu:(zi,urm)=>`Сыгран ${urm}, после полуночи. Относится к игровому дню ${zi} (вечер, начавшийся в 18:00).`, ec_forma:'Форма', ec_formaV:'В', ec_formaI:'П', ec_puncteTitlu:'Очки забито : пропущено', mt_dinSiteTitlu:'Официальный результат, автоматически взят с 3x3.bsktcup.com', mt_programat:'Запланирован', mt_syncSursa:'Результаты автоматически берутся с', mt_syncUltima:'последняя синхронизация', mt_syncNiciodata:'ещё не синхронизировано', mt_syncAcum:'Синхронизировать', mt_syncRuleaza:'Синхронизация…', mt_syncEroare:'Синхронизация не удалась:',
   ec_btnAdd:'+ Создать команду', ec_perMeci:'матч', ec_faraMeciuri:'Пока без матчей', ec_faraJucatori:'В команде нет игроков.',
   ec_adaugaJucator:'Добавить игрока…', ec_edit:'Изменить', ec_ramaneActiva:'Команда остаётся активной? (OK = да, Отмена = неактивна)',
   ec_faraEchipa:'Без команды',
-  mt_title:'Матчи', mt_sub:'Матчи 3×3 за день: команды, состав (капитан / игроки / запасной) и счёт. Выплата каждому игроку считается автоматически по ставкам.',
+  mt_title:'Матчи', mt_sub:'Матчи за день: команды, состав (капитан / игроки / запасной) и счёт. Выплата каждому игроку считается автоматически по ставкам.',
   mt_ziua:'Игровой день', mt_platiZi:'Чистые выплаты за день', mt_addTitle:'Регистрация матча',
   mt_nr:'Матч #', mt_ora:'Время', mt_teren:'Площадка', mt_echipaA:'Команда A', mt_echipaB:'Команда B', mt_scor:'Счёт (необязательно, можно внести после матча)',
   mt_altiJucatori:'Другие игроки', mt_regulaCapitan:'Капитан предлагается автоматически: игрок с самым высоким рейтингом в составе. Можно изменить вручную.',
   mt_btnSave:'Сохранить матч', mt_none:'В этот день матчей нет.', mt_faraLot:'Состав не внесён',
   mt_scorBtn:'Счёт', mt_needTeams:'Выберите две разные команды.', mt_needPlayers:'В каждой команде должно быть минимум 3 игрока.',
   mt_unCapitan:'У команды в матче может быть только один капитан.', mt_dublura:'Один и тот же игрок указан дважды.',
-  mt_egal:'В 3×3 ничьих нет — исправьте счёт.', mt_confirmDelete:(n)=>`Удалить матч #${n??''} вместе с составами и выплатами?`,
+  mt_egal:'Баскетбольный матч не заканчивается вничью — исправьте счёт.', mt_confirmDelete:(n)=>`Удалить матч #${n??''} вместе с составами и выплатами?`,
   pl_title:'Выплаты', pl_sub:'Вознаграждение команд — нетто и брутто (15%). Фрилансерам компания выплачивает необходимое брутто (игрок платит 15% и остаётся с нетто); остальным — нетто. Вычеты (прачечная, ущерб) вычитаются из суммы к выплате.',
    pe_btn:'Скачать Excel', pe_btnSub:'выберите период и кого включить', pe_title:'Скачать выплаты в Excel', pe_perioada:'Период', pe_lunaTrecuta:'Прошлый месяц', pe_perioadaAfisata:'Период на экране', pe_cine:'Кто попадает в документ', pe_toti:'Все', pe_doarFl:'Только фрилансеры', pe_faraFl:'Только не фрилансеры', pe_echipa:'Команда', pe_toateEchipele:'Все команды', pe_jucator:'Игрок', pe_totiJucatorii:'Все игроки', pe_doarDed:'Только с удержаниями (прачечная, ущерб, тренировки)', pe_document:'Вид документа', pe_coloaneZile:'Отдельная колонка с суммой за каждый день', pe_sortare:'Порядок строк', pe_sNume:'По алфавиту', pe_sEchipa:'По командам', pe_sPlata:'Сумма к выплате ↓', pe_sMeciuri:'Кол-во матчей ↓', pe_inDocument:'В документе', pe_jucatori:(n)=>`игроков: ${n}`, pe_meciuri:(n)=>`матчей: ${n}`, pe_dePlata:'к выплате', pe_gol:'Нет игроков по этим фильтрам — выберите другой период или фильтр.', pe_calc:'Считаем…', pe_faraScor:(n)=>`матчей без счёта в периоде: ${n} — не оплачиваются, пока нет результата.`, pe_descarca:'Скачать Excel', pe_fFl:'только фрилансеры', pe_fNonFl:'только не фрилансеры', pe_fDed:'только с удержаниями', pl_saptCurenta:'Текущая неделя', pl_saptTrecuta:'Прошлая неделя', pl_lunaCurenta:'Текущий месяц',
   pl_meciuri:'Сыграно матчей', pl_faraScor:'без счёта', pl_jucatori:'Игроков к выплате', pl_fondNet:'Фонд нетто (MDL)', pl_brut:'Брутто',
@@ -941,7 +977,7 @@ Object.assign(I18N.ru, {
   fi_experienta:'опыт спортивных / профессиональных соревнований', fi_contactePariuri:'связи, вовлечённые в спортивные ставки', fi_experientaPariere:'личный опыт ставок на спорт',
   fi_caracteristica:'общая характеристика игрока (от агента или рекомендателя)',
   fi_informat:'ознакомлен с требованиями и правилами безопасности', fi_acord:'дал согласие на обработку персональных данных',
-  fi_comentarii:'комментарии', fi_pdfTitlu:'ЛИЧНАЯ КАРТОЧКА', fi_pdfSub:'спортсмена · BSKT Cup 3×3', fi_pdfGenerat:'создано', ar_fisaTitle:'Личная карточка судьи', ar_pdfSub:'судьи · BSKT Cup 3×3', ar_telegram:'Telegram', ar_categorie:'судейская категория (FIBA, национальная, без категории…)', ar_experienta:'опыт судейства', ar_experienta3x3:'опыт в 3×3', ar_functii:'функции, которые может выполнять (судья на площадке, секретарь, секундомер)', ar_disponibilitate:'обычная доступность (дни и часы)', ar_zile:'сколько дней в неделю', ar_limbi:'языки',
+  fi_comentarii:'комментарии', fi_pdfTitlu:'ЛИЧНАЯ КАРТОЧКА', fi_pdfSub:'спортсмена · BSKT Cup', fi_pdfGenerat:'создано', ar_fisaTitle:'Личная карточка судьи', ar_pdfSub:'судьи · BSKT Cup 3×3', ar_telegram:'Telegram', ar_categorie:'судейская категория (FIBA, национальная, без категории…)', ar_experienta:'опыт судейства', ar_experienta3x3:'опыт в 3×3', ar_functii:'функции, которые может выполнять (судья на площадке, секретарь, секундомер)', ar_disponibilitate:'обычная доступность (дни и часы)', ar_zile:'сколько дней в неделю', ar_limbi:'языки',
   stx_personal:'Дежурный персонал', stx_personalSub:'Имена, из которых выбирают при начале смены на аккаунте локации.',
   stx_numeAngajat:'Фамилия и имя', stx_numeAngajatPh:'напр. Попеску Ион', stx_scoate:'Убрать', stx_personalNone:'Сотрудники ещё не добавлены — добавьте хотя бы одного, чтобы начинать смены.',
   stx_confirmDezactivare:(n)=>`Убрать ${n} из дежурного персонала? История останется в реестре.`,
@@ -1149,7 +1185,7 @@ async function fetchAll(){
   const [
     administratoriR, serviciuAdministratoriR, participantiR, arbitriR, intarzieriR, vestimentatieR, serviciuR, spalatorieR,
     hostelR, lenjerieR, dauneR, fairPlayR, arbitrajR, inventarR, sarciniR, observatiiR, pauzeTehniceR, jurnalR, trustedIpsR, treninguriR, sesiuniR, acteSchimbR,
-    echipeR, tarifeR, configR, arbitrajTurneeR, meciuriRows
+    echipeR, tarifeR, configR, arbitrajTurneeR, meciuriRows, sezoaneR, meciArbitriR
   ] = await Promise.all([
     sb.from('administratori').select('*'),
     sb.from('serviciu_administratori').select('*').eq('activ', true).order('nume'),
@@ -1178,6 +1214,9 @@ async function fetchAll(){
     sb.from('app_config').select('key,value'),
     sb.from('arbitraj_turnee').select('*'),
     selectPaged(()=>sb.from('meciuri').select('*').order('data').order('nr')).catch(e=>{ console.error('meciuri', e); return []; }),
+    // seasons (3×3 → 5×5): until the migration is applied these tables don't exist and everything behaves as one season
+    sb.from('sezoane').select('*').order('de_la'),
+    selectPaged(()=>sb.from('meci_arbitri').select('*').order('id')).catch(()=>[]),
   ]);
   applyAppConfig(configR.data||[]);
 
@@ -1190,7 +1229,9 @@ async function fetchAll(){
     administratori,
     serviciuAdministratori,
     participanti: (participantiR.data||[]).map(mapParticipant),
-    echipe: (echipeR.data||[]).map(e=>({ id:e.id, nume:e.nume, culoare:e.culoare, activ:e.activ, logoUrl:e.logo_url, slugExtern:e.slug_extern })),
+    echipe: (echipeR.data||[]).map(e=>({ id:e.id, nume:e.nume, culoare:e.culoare, activ:e.activ, logoUrl:e.logo_url, slugExtern:e.slug_extern, sezonId:e.sezon_id||null })),
+    sezoane: sezoaneR.error ? [] : (sezoaneR.data||[]).map(r=>({ id:r.id, cod:r.cod, nume:r.nume, format:r.format, deLa:r.de_la, panaLa:r.pana_la, jucatoriLot:r.jucatori_lot })),
+    meciArbitri: (meciArbitriR||[]).map(r=>({ id:r.id, meciId:r.meci_id, arbitruId:r.arbitru_id, pozitie:r.pozitie })),
     tarife: (tarifeR.data||[]).map(mapTarif),
     meciuri: meciuriRows.map(mapMeci),
     arbitri: (arbitriR.data||[]).map(mapArbitru),
@@ -1562,6 +1603,7 @@ setAuthMode('admin');
 const ICON_PREVIEW_MODE = new URLSearchParams(location.search).has('icon-preview');
 const INVITE = readInviteToken();
 if(INVITE) startInvite(INVITE);
+else if(window.LOCAL_TEST_OFFLINE) enterApp('00000000-0000-4000-8000-0000000000ad', 'Test local (offline)', 'admin');
 else if(!ICON_PREVIEW_MODE) resumeSession();
 
 /* ══════════════════════ ICON SYSTEM ══════════════════════ */
@@ -1701,7 +1743,7 @@ function buildSidebar(){
   const nav = document.getElementById('sb-nav');
   const footLabel = document.querySelector('.sb-foot span');
   if(footLabel) footLabel.textContent = isAsistent() ? t('as_cont') : t('sb_shift');
-  nav.innerHTML = NAV.filter(item => {
+  nav.innerHTML = sezonSwitchHtml() + NAV.filter(item => {
     if(isFullAdmin()) return true;
     if(isAsistent()) return ASISTENT_VIEWS.has(item.id);
     if(!currentShift) return NO_SHIFT_VIEWS.has(item.id);
@@ -2984,16 +3026,47 @@ function mapMeci(m){
     echipaAId:m.echipa_a_id, echipaBId:m.echipa_b_id, scorA:m.scor_a, scorB:m.scor_b,
     prelungiri:!!m.prelungiri, arbitru:m.arbitru, observatii:m.observatii, sesiuneSchimbId:m.sesiune_schimb_id,
     sursa:m.sursa||'manual', idExtern:m.id_extern||null, syncBaza:m.sync_baza||null,
+    sezonId:m.sezon_id||null, status:m.status || (m.scor_a!=null && m.scor_b!=null ? 'jucat' : 'programat'), scorDetalii:m.scor_detalii||null,
   };
 }
 function mapRoster(r){
-  return { id:r.id, meciId:r.meci_id, echipaId:r.echipa_id, participantId:r.participant_id, rol:r.rol,
+  return { id:r.id, meciId:r.meci_id, echipaId:r.echipa_id, participantId:r.participant_id, rol:r.rol, aIntrat:r.a_intrat!==false, nrTricou:r.nr_tricou||null,
     sumaNet:r.suma_net==null?null:Number(r.suma_net), retinere:r.retinere==null?null:Number(r.retinere), sumaBruta:r.suma_bruta==null?null:Number(r.suma_bruta) };
 }
 function mapTarif(r){ return { id:r.id, valabilDeLa:r.valabil_de_la, rol:r.rol, situatie:r.situatie, net:Number(r.net), retinerePct:Number(r.retinere_pct), observatie:r.observatie }; }
 function echipa(id){ return DB.echipe.find(e=>e.id===id); }
 function echipaName(id){ return echipa(id)?.nume || '—'; }
-function echipeActive(){ return DB.echipe.filter(e=>e.activ).sort((a,b)=>a.nume.localeCompare(b.nume)); }
+/* ── seasons: 3×3 (September–November 2026) stays as history, 5×5 from December 2026. A team belongs to one season
+   (names repeat across seasons); a match takes its teams' season. Pay, payments and day checks go by date. ── */
+let sezonSel = localStorage.getItem('bskt-sezon') || null;
+function sezoane(){ return DB?.sezoane || []; }
+function sezon(id){ return sezoane().find(s=>s.id===id) || null; }
+function sezonDeData(d){ return sezoane().filter(s=>s.deLa<=(d||todayISO())).sort((a,b)=>b.deLa.localeCompare(a.deLa))[0] || sezoane()[0] || null; }
+function sezonCurent(){ return sezon(sezonSel) || sezonDeData(todayISO()); }
+function is5x5(m){ return (m?.sezonId ? sezon(m.sezonId) : sezonDeData(m?.data))?.format === '5x5'; }
+function lotMax(sid){ return sezon(sid)?.jucatoriLot || 4; }
+function echipeSezon(sid){ return DB.echipe.filter(e=>!sezoane().length || !sid || !e.sezonId || e.sezonId===sid); }
+function echipeActive(sid){ return echipeSezon(sid ?? sezonCurent()?.id).filter(e=>e.activ).sort((a,b)=>a.nume.localeCompare(b.nume)); }
+function sezonInterval(s=sezonCurent()){ return s ? [s.deLa, s.panaLa || null] : [null, null]; }
+function setSezon(id){
+  if(id===sezonCurent()?.id) return;
+  sezonSel = id; localStorage.setItem('bskt-sezon', id);
+  invalidateStats(); teamsStats = null; statsData = null; statsState.team = '';
+  const [de, pana] = sezonInterval();
+  if(typeof matchDay!=='undefined' && matchDay && (matchDay < de || (pana && matchDay > pana))){
+    const days = DB.meciuri.filter(m=>m.sezonId===id).map(m=>m.data).sort();
+    matchDay = days.filter(d=>d<=todayISO()).pop() || days[0] || de;
+  }
+  tabelState.loaded = false; tabelActiv = false;
+  loadSyncMeta().then(()=>render()).catch(e=>console.error(e));
+  buildSidebar(); navigate(currentView || 'dashboard');
+}
+function sezonSwitchHtml(){
+  if(sezoane().length < 2) return '';
+  const cur = sezonCurent()?.id;
+  return `<div class="sb-season" title="${esc(t('sz_titlu'))}">${sezoane().slice().sort((a,b)=>a.deLa.localeCompare(b.deLa)).map(s=>
+    `<button type="button" class="${s.id===cur?'active':''}" onclick="setSezon('${s.id}')"><b>${esc(s.format.replace('x','×'))}</b><span>${esc(s.panaLa ? t('sz_istoric') : t('sz_curent'))}</span></button>`).join('')}</div>`;
+}
 function teamPlayers(echipaId){
   return DB.participanti.filter(p=>p.echipaId===echipaId && p.statut==='activ')
     .sort((a,b)=>(a.nrEchipa||9)-(b.nrEchipa||9) || (b.rating||0)-(a.rating||0) || a.nume.localeCompare(b.nume,'ro'));
@@ -3026,7 +3099,7 @@ function isAfterMidnight(ora){ return !!ora && String(ora).slice(0,5) < '06:00';
 function matchTimeLabel(data, ora){ const o = String(ora||'').slice(0,5); return isAfterMidnight(o) && data ? `${o} · ${ddmm(addDays(data,1))}` : o; }
 // last N played matches of a team, newest first: [{ won, own, opp, oppId, data }]
 function teamForm(echipaId, n=5){
-  return DB.meciuri.filter(m=>(m.echipaAId===echipaId || m.echipaBId===echipaId) && m.scorA!=null && m.scorB!=null)
+  return DB.meciuri.filter(m=>(m.echipaAId===echipaId || m.echipaBId===echipaId) && m.scorA!=null && m.scorB!=null && m.status==='jucat')
     .sort((a,b)=>(b.data+matchSortKey(b)).localeCompare(a.data+matchSortKey(a))).slice(0,n)
     .map(m=>{ const home = m.echipaAId===echipaId; const own = home?m.scorA:m.scorB, opp = home?m.scorB:m.scorA;
       return { won: own>opp, own, opp, oppId: home?m.echipaBId:m.echipaAId, data:m.data }; });
@@ -3034,6 +3107,8 @@ function teamForm(echipaId, n=5){
 function money(v){ const n = Number(v||0); return (Math.round(n*100)/100).toLocaleString('ro-RO',{minimumFractionDigits:n%1?2:0, maximumFractionDigits:2}); }
 function pct(v){ return v==null ? '—' : Math.round(Number(v)*100)+'%'; }
 function signed(v){ if(v==null) return '—'; const n=Number(v); return (n>0?'+':'')+n.toLocaleString('ro-RO'); }
+// paid: played games and TEST games (owner's decision 20.12); cancelled and upcoming games pay nothing
+function isPaidMatch(m){ return m.status==='jucat' || m.status==='test'; }
 function winnerOf(m){ if(m.scorA==null || m.scorB==null) return null; return m.scorA>m.scorB ? m.echipaAId : m.echipaBId; }
 function canEditMatch(m){ return !isWeekLocked(m.data) && (isFullAdmin() || (!!currentShift && m.sesiuneSchimbId===currentShift.id)); }
 function weekStart(iso){ const d=new Date(iso+'T00:00:00Z'); return addDays(iso, -((d.getUTCDay()+6)%7)); }
@@ -3102,7 +3177,7 @@ async function openEchipe(){
 }
 function renderEchipe(){
   const statById = Object.fromEntries((teamsStats?.echipe||[]).map(s=>[s.echipaId, s]));
-  const teams = DB.echipe.slice().sort((a,b)=>(b.activ-a.activ) || (statById[b.id]?.winRate??-1)-(statById[a.id]?.winRate??-1) || a.nume.localeCompare(b.nume));
+  const teams = echipeSezon(sezonCurent()?.id).slice().sort((a,b)=>(b.activ-a.activ) || (statById[b.id]?.winRate??-1)-(statById[a.id]?.winRate??-1) || a.nume.localeCompare(b.nume));
   const fara = DB.participanti.filter(p=>!p.echipaId && p.statut==='activ');
   return `
   <div class="view-head"><div class="view-title">${t('ec_title')}</div>${syncHeaderBtn()}</div>
@@ -3155,9 +3230,10 @@ async function addEchipa(){
   const nume = document.getElementById('ecf-nume').value.trim();
   if(!nume) return;
   const culoare = document.getElementById('ecf-culoare').value || null;
-  const { data, error } = await sb.from('echipe').insert({ nume, culoare }).select().single();
+  const sezonId = sezonCurent()?.id || null;
+  const { data, error } = await sb.from('echipe').insert(sezonId ? { nume, culoare, sezon_id:sezonId } : { nume, culoare }).select().single();
   if(error){ alert(error.code==='23505' ? t('ec_numeExista') : t('err_save')+' '+error.message); return; }
-  DB.echipe.push({ id:data.id, nume:data.nume, culoare:data.culoare, activ:data.activ });
+  DB.echipe.push({ id:data.id, nume:data.nume, culoare:data.culoare, activ:data.activ, sezonId:data.sezon_id||sezonId });
   await logAction(`A creat echipa ${nume}`);
   render();
 }
@@ -3190,7 +3266,7 @@ function teamEditAdd(){
   if(teamEdit.roster.some(r=>r.pid===pid)) return;
   const p = participant(pid);
   const used = new Set(teamEdit.roster.map(r=>r.nr).filter(Boolean));
-  const freeNr = [1,2,3,4].find(n=>!used.has(n)) || '';
+  const freeNr = Array.from({length:lotMax(echipa(teamEdit.id)?.sezonId)}, (_,i)=>i+1).find(n=>!used.has(n)) || '';
   teamEdit.roster.push({ pid, nr:freeNr, rol: p?.rolEchipa==='arbitru' ? 'arbitru' : 'jucător' });
   teamEdit.removed = teamEdit.removed.filter(x=>x!==pid);
   renderTeamEditor();
@@ -3245,7 +3321,7 @@ function renderTeamEditor(){
         return `<div class="te-row ${r.rol==='căpitan'?'is-captain':''}">
           <div class="te-player"><span class="td-name" onclick="openProfile('${r.pid}')">${esc(participantName(r.pid))}</span>
             <span class="td-muted">${p?.rating!=null?`★ ${p.rating}`:''}${other?` · ${t('te_mutatDin')} ${esc(echipaName(p.echipaId))}`:''}</span></div>
-          <select title="${esc(t('fi_nrEchipa'))}" onchange="teamEditPlayer(${i},'nr',this.value)"><option value="">${t('te_faraNr')}</option>${[1,2,3,4].map(n=>`<option value="${n}" ${r.nr===n?'selected':''}>#${n}</option>`).join('')}</select>
+          <select title="${esc(t('fi_nrEchipa'))}" onchange="teamEditPlayer(${i},'nr',this.value)"><option value="">${t('te_faraNr')}</option>${Array.from({length:lotMax(echipa(teamEdit.id)?.sezonId)}, (_,i)=>i+1).map(n=>`<option value="${n}" ${r.nr===n?'selected':''}>#${n}</option>`).join('')}</select>
           <select onchange="teamEditPlayer(${i},'rol',this.value)">${TEAM_ROLES.map(x=>`<option value="${x}" ${r.rol===x?'selected':''}>${esc(trEnum(x))}</option>`).join('')}</select>
           <button type="button" class="btn-danger btn-sm" onclick="teamEditRemove(${i})" title="${esc(t('te_scoate'))}">${t('te_scoate')}</button>
         </div>`; }).join('') : `<div class="mini-empty">${t('ec_faraJucatori')}</div>`}
@@ -3427,18 +3503,19 @@ function lastLineup(echipaId, beforeKey){
   return null;
 }
 function defaultSlots(echipaId, beforeKey){
+  const n = lotMax(echipa(echipaId)?.sezonId);
   const last = lastLineup(echipaId, beforeKey);
   if(last){
     const order = { 'căpitan':0, 'jucător':1, 'rezervă':2 };
     const rows = last.rows.slice().sort((x,y)=>order[x.rol]-order[y.rol]).map(r=>({ pid:r.pid, rol:r.rol }));
-    while(rows.length < 4) rows.push({ pid:'', rol:'rezervă' });
+    while(rows.length < n) rows.push({ pid:'', rol: rows.length===n-1 ? 'rezervă' : 'jucător' });
     return rows;
   }
-  const ps = echipaId ? teamPlayers(echipaId).filter(p=>p.rolEchipa!=='arbitru').slice(0,4) : [];
+  const ps = echipaId ? teamPlayers(echipaId).filter(p=>p.rolEchipa!=='arbitru').slice(0,n) : [];
   const byRating = ps.slice().sort((x,y)=>(y.rating||0)-(x.rating||0));
-  // captain = highest rating, reserve = lowest rating of the four
+  // captain = highest rating, reserve = lowest rating (3×3: 4 players; 5×5: 6, the sixth is the sub)
   const ordered = byRating.map(p=>p.id);
-  return [0,1,2,3].map(i=>({ pid: ordered[i]||'', rol: i===0?'căpitan':i===3?'rezervă':'jucător' }));
+  return Array.from({length:n}, (_,i)=>({ pid: ordered[i]||'', rol: i===0?'căpitan':i===n-1?'rezervă':'jucător' }));
 }
 function draftField(key, value){ matchDraft[key] = value; }
 function draftTeam(side, echipaId){ matchDraft[side] = echipaId; matchDraft.slots[side] = defaultSlots(echipaId); render(); }
@@ -3455,7 +3532,7 @@ function draftSideHtml(side){
   const d = matchDraft; const eid = d[side];
   return `<div class="match-side">
     <div class="field"><label>${t(side==='a'?'mt_echipaA':'mt_echipaB')}</label><select onchange="draftTeam('${side}', this.value)">
-      <option value="">—</option>${echipeActive().map(e=>`<option value="${e.id}" ${e.id===eid?'selected':''}>${esc(e.nume)}</option>`).join('')}
+      <option value="">—</option>${echipeActive(sezonDeData(d.data)?.id).map(e=>`<option value="${e.id}" ${e.id===eid?'selected':''}>${esc(e.nume)}</option>`).join('')}
     </select></div>
     ${eid ? (()=>{ const l = lastLineup(eid); return `<div class="lineup-source">${l ? t('mt_lotDinUltimul')(fmtDate(l.data), echipaName(l.opp)) : t('mt_lotDinEchipa')}</div>`; })() : ''}
     ${d.slots[side].map((s,i)=>`<div class="match-slot">
@@ -3635,17 +3712,17 @@ function renderMatchCard(m){
       <div class="match-team-name">${teamDot(eid)}${esc(echipaName(eid))}</div>
       <div class="match-score">${score==null?'–':score}</div>
       <div class="match-roster">${rosterOf(m.id, eid).map(r=>`<div class="match-roster-row">
-        <span class="td-name" onclick="openProfile('${r.participantId}')">${esc(participantName(r.participantId))}</span>
-        <span>${r.rol!=='jucător'?`<span class="badge ${r.rol==='căpitan'?'gold':'muted'}">${esc(trEnum(r.rol))}</span>`:''}</span>
+        <span class="td-name ${r.aIntrat?'':'td-muted'}" onclick="openProfile('${r.participantId}')">${r.nrTricou?`<span class="jersey">${esc(r.nrTricou)}</span>`:''}${esc(participantName(r.participantId))}</span>
+        <span>${r.rol!=='jucător'?`<span class="badge ${r.rol==='căpitan'?'gold':'muted'}">${esc(trEnum(r.rol))}</span>`:''}${!r.aIntrat?` <span class="badge muted" title="${esc(t('mt_nuAIntratTitlu'))}">${t('mt_nuAIntrat')}</span>`:''}</span>
         ${canSeeMoney() ? `<span class="td-gold">${r.sumaNet==null?'—':money(r.sumaNet)}</span>` : '<span></span>'}</div>`).join('') || `<div class="mini-empty">${t('mt_faraLot')}</div>`}</div>
     </div>`;
   const editing = matchScoreEditId===m.id;
   const fromSheet = m.sursa==='tabel', fromSite = !fromSheet && !!m.idExtern;
   const manual = (fromSheet || fromSite) && matchManualOverride(m);   // edited by hand: syncs leave it alone
-  return `<article class="match-card ${m.scorA==null?'pending':''}">
+  return `<article class="match-card ${m.scorA==null||m.status==='anulat'?'pending':''} ${m.status==='test'?'is-test':''}">
     <div class="match-meta">${m.nr!=null?`<span class="match-nr">#${m.nr}</span>`:''}<span class="match-time">${esc(matchTimeLabel(m.data, m.ora))||'—'}</span>${isAfterMidnight(m.ora)?`<span class="badge night" title="${esc(t('mt_dupaMiezulNoptiiTitlu')(fmtDate(m.data), fmtDate(addDays(m.data,1))))}">${t('mt_dupaMiezulNoptii')}</span>`:''}${m.teren?`<span>${esc(m.teren)}</span>`:''}${m.prelungiri?`<span class="badge amber">OT</span>`:''}
       ${fromSheet ? `<span class="badge site" title="${esc(t('tb_dinTabelTitlu'))}">${t('tb_badgeTabel')}</span>` : fromSite ? `<span class="badge site" title="${esc(t('mt_dinSiteTitlu'))}">3x3.bsktcup.com</span>` : ''}
-      ${(fromSheet || fromSite) && m.scorA==null ? `<span class="badge muted">${t('mt_programat')}</span>` : ''}
+      ${m.status==='test' ? `<span class="badge amber" title="${esc(t('mt_stTestTitlu'))}">${t('mt_stTest')}</span>` : m.status==='anulat' ? `<span class="badge red" title="${esc(t('mt_stAnulatTitlu'))}">${t('mt_stAnulat')}</span>` : (fromSheet || fromSite) && m.scorA==null ? `<span class="badge muted">${t('mt_programat')}</span>` : ''}
       ${manual ? `<span class="badge amber" title="${esc(t('tb_manualTitlu'))}">${t('tb_badgeManual')}</span>${isFullAdmin() && fromSheet && !isWeekLocked(m.data) ? ` <button class="btn-ghost btn-sm" onclick="acceptSheetForMatch('${m.id}')">${t('tb_preia')}</button>` : ''}` : ''}
       ${isWeekLocked(m.data) ? `<span class="badge gold" title="${esc(t('pl_blocataTitlu'))}">${t('pl_blocata')}</span>` : ''}
       ${canEditMatch(m) ? `<span class="match-actions">${editing ? `
@@ -3658,8 +3735,18 @@ function renderMatchCard(m){
         <button class="btn-danger btn-sm" onclick="deleteMatch('${m.id}')">${t('btn_delete')}</button>`}</span>` : isAsistent() && canOpenMatchEditor(m) ? `<span class="match-actions"><button class="btn-ghost btn-sm" onclick="openMatchEditor('${m.id}')">${t('ed_edit')}</button></span>` : ''}
     </div>
     <div class="match-body">${side(m.echipaAId, m.scorA)}<div class="match-vs">VS</div>${side(m.echipaBId, m.scorB)}</div>
+    ${matchDetailsHtml(m)}
     ${winnerOf(m) && !(rosterByMatch.get(m.id)||[]).length ? `<div class="match-noroster">${t('mt_faraLotCard')}${canOpenMatchEditor(m) ? ` <button class="btn-primary btn-sm" onclick="openMatchEditor('${m.id}')">${t('mt_completeazaLot')}</button>` : ''}</div>` : ''}
   </article>`;
+}
+// 5×5: quarter scores, overtimes and the two referees under the card
+function matchDetailsHtml(m){
+  const d = m.scorDetalii, parts = [];
+  if(d?.sferturi?.length) parts.push(`<span class="match-q"><span class="td-muted">${t('mt_sferturi')}</span> ${d.sferturi.map(([a,b])=>`<b>${a}–${b}</b>`).join(' ')}</span>`);
+  if(d?.prelungiri?.length) parts.push(`<span class="match-q"><span class="td-muted">${t('mt_prel')}</span> ${d.prelungiri.map(([a,b])=>`<b>${a}–${b}</b>`).join(' ')}</span>`);
+  const refs = (DB.meciArbitri||[]).filter(x=>x.meciId===m.id).sort((a,b)=>a.pozitie-b.pozitie).map(x=>{ const a = DB.arbitri.find(y=>y.id===x.arbitruId); return a ? `${a.nume} ${a.prenume}` : '—'; });
+  if(refs.length) parts.push(`<span class="match-q"><span class="td-muted">${t('mt_arbitri')}</span> ${esc(refs.join(', '))}</span>`);
+  return parts.length ? `<div class="match-details">${parts.join('')}</div>` : '';
 }
 async function saveMatch(){
   const d = matchDraft;
@@ -3698,15 +3785,17 @@ function openMatchEditor(id){
   if(m && isWeekLocked(m.data)){ alert(t('pl_blocataTitlu')); return; }
   if(!m || !canOpenMatchEditor(m)) return;
   const slotsFor = eid => {
-    const rows = rosterOf(m.id, eid).map(r=>({ pid:r.participantId, rol:r.rol }));
+    const rows = rosterOf(m.id, eid).map(r=>({ pid:r.participantId, rol:r.rol, aIntrat:r.aIntrat, nrTricou:r.nrTricou }));
     if(!rows.length) return defaultSlots(eid, matchSortKey(m.data, m.ora));
-    while(rows.length < 4) rows.push({ pid:'', rol: rows.length===3 ? 'rezervă' : 'jucător' });
+    const n = lotMax(m.sezonId);
+    while(rows.length < n) rows.push({ pid:'', rol: rows.length===n-1 ? 'rezervă' : 'jucător' });
     return rows;
   };
   matchEdit = { id, locked: isAsistent() && !!m.idExtern, nr: m.nr ?? '', data: m.data, ora: m.ora || '', teren: m.teren || '', prelungiri: !!m.prelungiri,
     arbitru: m.arbitru || '', observatii: m.observatii || '', a: m.echipaAId, b: m.echipaBId,
     sa: m.scorA ?? '', sb: m.scorB ?? '', slots: { a: slotsFor(m.echipaAId), b: slotsFor(m.echipaBId) },
-    original: (rosterByMatch.get(m.id)||[]).map(r=>({ echipa_id:r.echipaId, participant_id:r.participantId, rol:r.rol })) };
+    status: m.status, fiveX: is5x5(m),
+    original: (rosterByMatch.get(m.id)||[]).map(r=>({ echipa_id:r.echipaId, participant_id:r.participantId, rol:r.rol, ...(is5x5(m) ? { a_intrat:r.aIntrat, nr_tricou:r.nrTricou } : {}) })) };
   document.getElementById('record-modal-title').textContent = `${t('mt_editTitle')}${m.nr!=null?' #'+m.nr:''} · ${echipaName(m.echipaAId)} – ${echipaName(m.echipaBId)}`;
   renderMatchEditor();
   openModal('record-modal');
@@ -3719,11 +3808,12 @@ function renderMatchEditor(){
   const e = matchEdit, L = e.locked ? 'disabled' : '';
   const side = s => `<div class="match-side">
     <div class="field"><label>${t(s==='a'?'mt_echipaA':'mt_echipaB')}</label><select ${L} onchange="meTeam('${s}', this.value)">
-      ${withCurrent(echipeActive().map(x=>({value:x.id,label:x.nume})), e[s]).map(o=>`<option value="${o.value}" ${o.value===e[s]?'selected':''}>${esc(o.value===e[s]?echipaName(o.value):o.label)}</option>`).join('')}
+      ${withCurrent(echipeActive(sezonDeData(e.data)?.id).map(x=>({value:x.id,label:x.nume})), e[s]).map(o=>`<option value="${o.value}" ${o.value===e[s]?'selected':''}>${esc(o.value===e[s]?echipaName(o.value):o.label)}</option>`).join('')}
     </select></div>
     ${e.slots[s].map((sl,i)=>`<div class="match-slot">
       <select onchange="meSlot('${s}',${i},'pid',this.value)">${playerOptions(e[s], sl.pid)}</select>
-      <select onchange="meSlot('${s}',${i},'rol',this.value)">${MATCH_ROLES.map(r=>`<option value="${r}" ${sl.rol===r?'selected':''}>${esc(trEnum(r))}</option>`).join('')}</select>
+      <select onchange="meSlot('${s}',${i},'rol',this.value); renderMatchEditor();">${MATCH_ROLES.map(r=>`<option value="${r}" ${sl.rol===r?'selected':''}>${esc(trEnum(r))}</option>`).join('')}</select>
+      ${e.fiveX && sl.rol==='rezervă' ? `<label class="check-line" style="padding:0;white-space:nowrap" title="${esc(t('mt_nuAIntratTitlu'))}"><input type="checkbox" ${sl.aIntrat!==false?'checked':''} onchange="meSlot('${s}',${i},'aIntrat',this.checked)"> ${t('mt_aIntrat')}</label>` : ''}
     </div>`).join('')}
     <button type="button" class="btn-ghost btn-sm" onclick="meAddSlot('${s}')">+ ${t('mt_addSlot')}</button>
     <div class="field"><label>${t('mt_scor')}</label><input type="number" min="0" ${L} value="${esc(e['s'+s])}" oninput="meField('s${s}', this.value)"></div>
@@ -3736,6 +3826,7 @@ function renderMatchEditor(){
       <div class="field"><label>${t('mt_ora')}</label><input type="time" ${L} value="${esc(e.ora)}" oninput="meField('ora', this.value)"></div>
       <div class="field"><label>${t('mt_teren')}</label><select onchange="meField('teren', this.value)">${withCurrent(optsOf(['', ...TERENURI], x=>x||'—'), e.teren).map(o=>`<option value="${esc(o.value)}" ${o.value===e.teren?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div>
       <div class="field"><label>${t('ar_th_arbitru')}</label><select onchange="meField('arbitru', this.value)">${withCurrent(optsOf(['', ...arbitriActivi().map(a=>`${a.nume} ${a.prenume}`)], x=>x||'—'), e.arbitru).map(o=>`<option value="${esc(o.value)}" ${o.value===e.arbitru?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div>
+      ${sezoane().length ? `<div class="field"><label>${t('mt_status')}</label><select ${L} onchange="meField('status', this.value)">${[['jucat','mt_stJucat'],['test','mt_stTest'],['anulat','mt_stAnulat'],['programat','mt_stProgramat']].map(([v,k])=>`<option value="${v}" ${e.status===v?'selected':''}>${t(k)}</option>`).join('')}</select></div>` : ''}
       <div class="field"><label>${t('mt_prelungiri')}</label><label class="check-box"><input type="checkbox" ${e.prelungiri?'checked':''} onchange="meField('prelungiri', this.checked)"><span>${t('mt_prelungiriDa')}</span></label></div>
       <div class="field wide"><label>${t('da2_observatii')}</label><textarea rows="2" oninput="meField('observatii', this.value)">${esc(e.observatii)}</textarea></div>
     </div>
@@ -3759,18 +3850,20 @@ async function saveMatchEditor(){
   for(const s of ['a','b']){
     const picked = e.slots[s].filter(x=>x.pid);
     if(picked.filter(x=>x.rol==='căpitan').length > 1){ alert(t('mt_unCapitan')); return; }
-    picked.forEach(x=>rows.push({ echipa_id:e[s], participant_id:x.pid, rol:x.rol }));
+    picked.forEach(x=>rows.push({ echipa_id:e[s], participant_id:x.pid, rol:x.rol, ...(e.fiveX ? { a_intrat: x.rol==='rezervă' ? x.aIntrat!==false : true, nr_tricou:x.nrTricou||null } : {}) }));
   }
   const counts = ['a','b'].map(s=>rows.filter(r=>r.echipa_id===e[s]).length);
-  if(rows.length && counts.some(c=>c<3)){ alert(t('mt_needPlayers')); return; }
+  if(rows.length && counts.some(c=>c<(e.fiveX ? 5 : 3))){ alert(e.fiveX ? t('mt_needPlayers5') : t('mt_needPlayers')); return; }
+  if(e.status==='jucat' && sa==null){ alert(t('mt_jucatFaraScor')); return; }
   if(new Set(rows.map(r=>r.participant_id)).size !== rows.length){ alert(t('mt_dublura')); return; }
 
-  const key = r=>`${r.echipa_id}|${r.participant_id}|${r.rol}`;
+  const key = r=>`${r.echipa_id}|${r.participant_id}|${r.rol}|${r.a_intrat??''}`;
   const rosterChanged = rows.map(key).sort().join() !== e.original.map(key).sort().join();
   const teamsChanged = e.a!==m.echipaAId || e.b!==m.echipaBId;
   const payload = { nr: e.nr==='' ? null : Number(e.nr), teren: e.teren || null, prelungiri: !!e.prelungiri,
     arbitru: e.arbitru || null, observatii: String(e.observatii||'').trim() || null };
   if(!e.locked) Object.assign(payload, { data:e.data, ora:e.ora||null, echipa_a_id:e.a, echipa_b_id:e.b, scor_a:sa, scor_b:sbv });
+  if(!e.locked && sezoane().length && e.status) payload.status = e.status;
   if(isAsistent()) return saveMatchEditorAsistent(e, m, payload, rows, rosterChanged || teamsChanged);
 
   const btn = document.querySelector('#record-modal-body .profile-edit-actions .btn-primary');
@@ -4141,17 +4234,17 @@ function payRoleText(r){
 }
 // the Rol cell of the payment file: what they played, then what they refereed
 function payFileRole(r){
-  const ref = r.turnee ? t('pl_rolArbitru')(turneeText(r.turnee)) : r.ref ? t('ar_th_arbitru') : '';
+  const ref = (r.turnee || r.meciuriArb) ? t('pl_rolArbitru')(refWorkText(r)) : r.ref ? t('ar_th_arbitru') : '';
   return [payRoleText(r), ref].filter(Boolean).join(' · ');
 }
 function payObservation(r){
-  if(r.ref) return r.zero ? t('pl_obsArbitruGol') : t('pl_obsArbitru')(turneeText(r.turnee));
+  if(r.ref) return r.zero ? t('pl_obsArbitruGol') : t('pl_obsArbitru')(refWorkText(r));
   const o = [];
   if(r.cap) o.push(t('pl_obsCapitan'));
   if(r.rez) o.push(t('pl_obsRezerva'));
   if(r.zero) o.push(t('pl_obsFaraMeciuri'));
   else if(!r.cap && !r.rez && r.items.length) o.push(t('pl_obsBaza'));
-  if(r.turnee) o.push(t('pl_obsArbitru')(turneeText(r.turnee)));
+  if(r.turnee || r.meciuriArb) o.push(t('pl_obsArbitru')(refWorkText(r)));
   if(r.ded.total){
     const d = [];
     if(r.ded.spal) d.push(`${t('nav_spalatorie')} ${money(r.ded.spal)}`);
@@ -4181,6 +4274,54 @@ function payFlFilterHtml(){
   const opt = (v, label, n, dot='') => `<button type="button" class="fl-seg-btn ${payView.fl===v?'on':''} ${dot}" aria-pressed="${payView.fl===v}" onclick="paySet('fl','${v}')">${dot?'<span class="fl-seg-dot"></span>':''}${esc(label)}<span class="fl-seg-n">${n}</span></button>`;
   return `<div class="fl-seg" role="group" aria-label="${esc(t('fl_label'))}">
     ${opt('all', t('fl_toti'), rows.length)}${opt('da', t('fl_doarDa'), nDa, 'da')}${opt('nu', t('fl_doarNu'), rows.length - nDa, 'nu')}
+  </div>`;
+}
+/* ── 5×5 staff: the daily administrator (per day on duty) and team managers (per game of their team, in EUR) ── */
+function staffPay(from, to){
+  const de = d => d>=from && d<=to;
+  const played = DB.meciuri.filter(m=>isPaidMatch(m) && de(m.data));
+  const gameDays = [...new Set(played.filter(m=>m.data>=TARIF_ADMINISTRATOR.deLa).map(m=>m.data))].sort();
+  // administrators: one paid day per day they were on duty (Schimburi), from the rate's start
+  const byAdmin = new Map();
+  (DB.serviciu||[]).filter(r=>de(r.data) && r.data>=TARIF_ADMINISTRATOR.deLa).forEach(r=>{
+    const name = r.administrator || '—';
+    const e = byAdmin.get(name) || { nume:name, zile:new Set() };
+    e.zile.add(r.data); byAdmin.set(name, e);
+  });
+  const admins = [...byAdmin.values()].map(e=>{ const zile = [...e.zile].sort(), net = zile.length*TARIF_ADMINISTRATOR.zi; return { nume:e.nume, zile, net, brut:staffGross(net) }; })
+    .sort((a,b)=>a.nume.localeCompare(b.nume,'ro'));
+  const covered = new Set(admins.flatMap(a=>a.zile));
+  const daysWithoutAdmin = gameDays.filter(d=>!covered.has(d));
+  // managers: every played game of the team counts once
+  const byTeam = new Map();
+  played.filter(m=>m.data>=TARIF_MANAGER.deLa).forEach(m=>[m.echipaAId, m.echipaBId].forEach(eid=>byTeam.set(eid, (byTeam.get(eid)||0)+1)));
+  const managers = [...byTeam.entries()].map(([eid, n])=>{ const eur = n*TARIF_MANAGER.eurMeci, net = TARIF_MANAGER.cursEur ? Math.round(eur*TARIF_MANAGER.cursEur*100)/100 : null;
+    return { eid, meciuri:n, eur, net, brut: net==null ? null : staffGross(net) }; }).sort((a,b)=>echipaName(a.eid).localeCompare(echipaName(b.eid)));
+  return { gameDays, admins, daysWithoutAdmin, managers };
+}
+function payStaffHtml(){
+  const { gameDays, admins, daysWithoutAdmin, managers } = staffPay(payState.from, payState.to);
+  const sum = (l, k) => l.reduce((s,x)=>s+(x[k]||0), 0);
+  const curs = TARIF_MANAGER.cursEur;
+  return `<div class="table-wrap">
+    <div class="pay-toolbar" style="grid-template-columns:1fr auto"><div class="view-sub" style="margin:0">${t('sf_regulaAdmin')(money(TARIF_ADMINISTRATOR.zi), fmtDate(TARIF_ADMINISTRATOR.deLa))}</div><span class="pay-amount-note">${t('pl_sumeMdl')}</span></div>
+    ${daysWithoutAdmin.length ? `<div class="te-problems" style="margin:0 16px 12px">${t('sf_zileFaraAdmin')(daysWithoutAdmin.length, daysWithoutAdmin.map(ddmm).join(', '))}</div>` : ''}
+    <div class="table-scroll pay-scroll"><table class="pay-table">
+      <thead><tr><th>${t('sf_administrator')}</th><th class="num">${t('sf_zile')}</th><th>${t('sf_care')}</th><th class="num">${t('pl_th2_net')}</th><th class="num">${t('pl_th2_ret')}</th><th class="num pay-gross-col pay-gross-end">${t('pl_th2_brut')}</th></tr></thead>
+      <tbody>${admins.length ? admins.map(a=>`<tr><td class="td-name">${esc(a.nume)}</td><td class="num">${a.zile.length}</td><td class="td-muted">${a.zile.map(ddmm).join(', ')}</td><td class="num">${money(a.net)}</td><td class="num td-muted">${money(a.brut-a.net)}</td><td class="num td-gold pay-gross-col pay-gross-end"><strong>${money(a.brut)}</strong></td></tr>`).join('')
+        : `<tr><td class="td-empty" colspan="6">${t('sf_niciunAdmin')(gameDays.length, money(gameDays.length*TARIF_ADMINISTRATOR.zi))}</td></tr>`}</tbody>
+      ${admins.length ? `<tfoot><tr><td>${t('pl_total')}</td><td class="num">${sum(admins.map(a=>({n:a.zile.length})),'n')}</td><td></td><td class="num">${money(sum(admins,'net'))}</td><td class="num">${money(sum(admins,'brut')-sum(admins,'net'))}</td><td class="num pay-gross-col pay-gross-end">${money(sum(admins,'brut'))}</td></tr></tfoot>` : ''}
+    </table></div>
+  </div>
+  <div class="table-wrap" style="margin-top:14px">
+    <div class="pay-toolbar" style="grid-template-columns:1fr auto"><div class="view-sub" style="margin:0">${t('sf_regulaManager')(money(TARIF_MANAGER.eurMeci), fmtDate(TARIF_MANAGER.deLa))} ${curs ? t('sf_curs')(curs) : `<span class="c-yellow">${t('sf_faraCurs')}</span>`}</div></div>
+    <div class="table-scroll pay-scroll"><table class="pay-table">
+      <thead><tr><th>${t('pl_th_echipa')}</th><th>${t('sf_manager')}</th><th class="num">${t('pl_th_m')}</th><th class="num">EUR</th><th class="num">${t('pl_th2_net')}</th><th class="num pay-gross-col pay-gross-end">${t('pl_th2_brut')}</th></tr></thead>
+      <tbody>${managers.length ? managers.map(r=>`<tr><td class="td-name">${teamDot(r.eid)}${esc(echipaName(r.eid))}</td><td class="td-muted">${t('sf_neatribuit')}</td><td class="num">${r.meciuri}</td><td class="num">${money(r.eur)}</td><td class="num">${r.net==null?'—':money(r.net)}</td><td class="num td-gold pay-gross-col pay-gross-end">${r.brut==null?'—':`<strong>${money(r.brut)}</strong>`}</td></tr>`).join('')
+        : `<tr><td class="td-empty" colspan="6">${t('sf_niciunMeci')}</td></tr>`}</tbody>
+      ${managers.length ? `<tfoot><tr><td>${t('pl_total')}</td><td></td><td class="num">${sum(managers,'meciuri')}</td><td class="num">${money(sum(managers,'eur'))}</td><td class="num">${curs?money(sum(managers,'net')):'—'}</td><td class="num pay-gross-col pay-gross-end">${curs?money(sum(managers,'brut')):'—'}</td></tr></tfoot>` : ''}
+    </table></div>
+    <div class="view-sub" style="padding:10px 16px 14px;margin:0">${t('sf_hint')}</div>
   </div>`;
 }
 function setPayTab(tab){ payView.tab = tab; renderPlatiBodyOnly(); }
@@ -4275,7 +4416,7 @@ let payRefOpen = new Set();
 function payRefToggle(name){ payRefOpen.has(name) ? payRefOpen.delete(name) : payRefOpen.add(name); renderPlatiBodyOnly(); }
 function payRefereesHtml(){
   const rows = refereePayRows(payState.from, payState.to);
-  const tot = rows.reduce((s,r)=>({ turnee:s.turnee+r.turnee, net:s.net+r.net, brut:s.brut+r.brut }), { turnee:0, net:0, brut:0 });
+  const tot = rows.reduce((s,r)=>({ turnee:s.turnee+r.turnee, meciuriArb:s.meciuriArb+(r.meciuriArb||0), net:s.net+r.net, brut:s.brut+r.brut }), { turnee:0, meciuriArb:0, net:0, brut:0 });
   const cols = 7;
   const canToggle = isFullAdmin() || isAsistent();
   return `<div class="table-wrap">
@@ -4290,14 +4431,14 @@ function payRefereesHtml(){
         return `<tr class="pay-row ${open?'open':''}" onclick="payRefToggle(${esc(JSON.stringify(r.arbitru))})">
           <td class="pay-caret-col"><span class="pay-caret">›</span></td><td class="td-name">${esc(r.arbitru)}</td>
           <td>${canToggle && r.ref ? `<button type="button" class="fl-toggle" title="${esc(t('fl_schimba'))}" onclick="event.stopPropagation(); toggleRefereeFreelancer('${r.ref.id}')">${freelancerBadge(r.freelancer)}</button>` : freelancerBadge(r.freelancer)}${r.ref ? actButton(r.ref.participantId||r.ref.id, 'jucatori') : ''}</td>
-          <td class="num">${turneeText(r.turnee)}</td><td class="num">${money(r.net)}</td><td class="num td-muted">${money(r.brut-r.net)}</td>
+          <td class="num">${refWorkText(r)}</td><td class="num">${money(r.net)}</td><td class="num td-muted">${money(r.brut-r.net)}</td>
           <td class="num td-gold pay-gross-col pay-gross-end"><strong>${money(r.brut)}</strong></td></tr>
           ${open ? `<tr class="pay-detail"><td colspan="${cols}"><div class="pay-matches" style="max-height:none">${r.items.map(it=>`<div class="pay-match won" style="grid-template-columns:150px 1fr 90px">
-            <span class="td-muted">${monthLabel(it.luna)}</span>
-            <span class="td-muted">${turneeText(it.turnee)} × ${money(TARIF_ARBITRI.turneu)} = ${money(it.net)} net${r.freelancer?'':` · ${t('fl_nu')}`}</span>
+            <span class="td-muted">${it.meci ? `${fmtDate(it.day)} · #${it.meci.nr??''} ${esc(it.meci.ora||'')}` : monthLabel(it.luna)}</span>
+            <span class="td-muted">${it.meci ? `${esc(echipaName(it.meci.echipaAId))} – ${esc(echipaName(it.meci.echipaBId))} · ${money(it.net)} net` : `${turneeText(it.turnee)} × ${money(TARIF_ARBITRI.turneu)} = ${money(it.net)} net`}${r.freelancer?'':` · ${t('fl_nu')}`}</span>
             <span class="num td-gold">${money(it.brut)}</span></div>`).join('')}</div></td></tr>` : ''}`; }).join('')
         : `<tr><td class="td-empty" colspan="${cols}">${t('ar_niciunArbitru')}</td></tr>`}</tbody>
-      ${rows.length ? `<tfoot><tr><td></td><td>${t('pl_total')}</td><td></td><td class="num">${turneeText(tot.turnee)}</td><td class="num">${money(tot.net)}</td><td class="num">${money(tot.brut-tot.net)}</td><td class="num pay-gross-col pay-gross-end">${money(tot.brut)}</td></tr></tfoot>` : ''}
+      ${rows.length ? `<tfoot><tr><td></td><td>${t('pl_total')}</td><td></td><td class="num">${refWorkText(tot)}</td><td class="num">${money(tot.net)}</td><td class="num">${money(tot.brut-tot.net)}</td><td class="num pay-gross-col pay-gross-end">${money(tot.brut)}</td></tr></tfoot>` : ''}
     </table></div>
     <div class="view-sub" style="padding:10px 16px 14px;margin:0">${t('ar2_hint')}</div>
   </div>`;
@@ -4307,12 +4448,12 @@ function exportArbitriExcel(){
   const rows = refereePayRows(payState.from, payState.to);
   const r2 = v=>Math.round(v*100)/100;
   const head = [t('ar_th_arbitru'), t('fl_label'), t('ar3_turnee'), t('ar2_net')(TARIF_ARBITRI.turneu), t('ar2_retinere')(TARIF_ARBITRI.retinerePct), t('pl_th_dePlataBrut')];
-  const body = rows.map(r=>[r.arbitru, t(r.freelancer?'fl_da':'fl_nu'), r2(r.turnee), r2(r.net), r2(r.brut-r.net), r2(r.brut)]);
+  const body = rows.map(r=>[r.arbitru, t(r.freelancer?'fl_da':'fl_nu'), refWorkText(r), r2(r.net), r2(r.brut-r.net), r2(r.brut)]);
   const detailHead = [t('ar3_luna'), t('ar_th_arbitru'), t('ar3_turnee'), t('ar2_net')(TARIF_ARBITRI.turneu), t('pl_th_dePlataBrut')];
-  const detail = rows.flatMap(r=>r.items.map(it=>[monthLabel(it.luna), r.arbitru, r2(it.turnee), it.net, it.brut]));
+  const detail = rows.flatMap(r=>r.items.map(it=>it.meci ? [`${fmtDate(it.day)} #${it.meci.nr??''}`, r.arbitru, `${echipaName(it.meci.echipaAId)} – ${echipaName(it.meci.echipaBId)}`, it.net, it.brut] : [monthLabel(it.luna), r.arbitru, r2(it.turnee), it.net, it.brut]));
   const sum = i => body.reduce((s,r)=>s+Number(r[i]||0),0);
   const ws = XLSX.utils.aoa_to_sheet([[`BSKT Cup — ${t('pl_tabArbitri')} ${fmtDate(payState.from)} – ${fmtDate(payState.to)}`], [t('ar2_regula')(TARIF_ARBITRI.turneu, TARIF_ARBITRI.retinerePct, refereeGross(TARIF_ARBITRI.turneu))], [], head, ...body,
-    [t('pl_total'), '', r2(sum(2)), r2(sum(3)), r2(sum(4)), r2(sum(5))], [], [t('ar3_detalii')], detailHead, ...detail]);
+    [t('pl_total'), '', refWorkText(rows.reduce((s,r)=>({ turnee:s.turnee+r.turnee, meciuriArb:s.meciuriArb+(r.meciuriArb||0) }), { turnee:0, meciuriArb:0 })), r2(sum(3)), r2(sum(4)), r2(sum(5))], [], [t('ar3_detalii')], detailHead, ...detail]);
   ws['!cols'] = [{wch:24},{wch:24},{wch:10},{wch:16},{wch:16},{wch:16}];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, t('pl_tabArbitri').slice(0,30));
   XLSX.writeFile(wb, `bskt-arbitri_${payState.from}_${payState.to}.xlsx`);
@@ -4338,17 +4479,19 @@ function toggleRefereeFreelancer(id){
 async function saveTarifArbitri(){
   const turneu = Number(document.getElementById('ta-turneu').value), retinerePct = Number(document.getElementById('ta-pct').value);
   if(!(turneu>0) || !(retinerePct>=0 && retinerePct<100)){ alert(t('pl_completeazaTot')); return; }
-  const value = JSON.stringify({ turneu, retinerePct });
-  const { error } = await sb.from('app_config').upsert({ key:'tarif_arbitri', value, updated_at:new Date().toISOString() });
+  const meciIn = document.getElementById('ta-meci'), meci = meciIn ? Number(meciIn.value) : TARIF_ARBITRI.meci;
+  if(meciIn && !(meci>0)){ alert(t('pl_completeazaTot')); return; }
+  const next = { ...TARIF_ARBITRI, turneu, retinerePct, meci };   // keeps the per-game rate and its start date
+  const { error } = await sb.from('app_config').upsert({ key:'tarif_arbitri', value:JSON.stringify(next), updated_at:new Date().toISOString() });
   if(error){ alert(t('err_save')+' '+error.message); return; }
-  TARIF_ARBITRI = { turneu, retinerePct };
+  TARIF_ARBITRI = next;
   await logAction(`A stabilit tariful arbitrilor: ${turneu} lei net/turneu (brut ${refereeGross(turneu)} lei/turneu)`);
   renderPlatiBodyOnly();
 }
 function payTeamsHtml(){
   const { rows, matches } = payRows();
   const teams = new Map();
-  matches.filter(m=>winnerOf(m)).forEach(m=>{
+  matches.filter(m=>winnerOf(m) && isPaidMatch(m)).forEach(m=>{
     [[m.echipaAId,m.scorA,m.scorB],[m.echipaBId,m.scorB,m.scorA]].forEach(([eid,pf,pa])=>{
       const e = teams.get(eid) || { eid, m:0, v:0, i:0, players:new Set(), net:0, ret:0, brut:0 };
       e.m++; pf>pa ? e.v++ : e.i++;
@@ -4395,7 +4538,7 @@ function renderPlatiBody(){
   const { rows, days, matches } = payRows();
   // the same lines as the payment file, referees included, so this total and the Excel total can't differ
   const tot = payFileRows(rows, payState.from, payState.to).reduce((s,r)=>({ net:s.net+r.net, ret:s.ret+r.ret, brut:s.brut+r.brut, ded:s.ded+r.ded.total, dp:s.dp+r.dePlata }), { net:0, ret:0, brut:0, ded:0, dp:0 });
-  const scored = matches.filter(m=>winnerOf(m)).length, unscored = matches.length - scored;
+  const scored = matches.filter(m=>winnerOf(m) && isPaidMatch(m)).length, unscored = matches.filter(m=>!winnerOf(m) && m.status!=='anulat').length;
   const teamsInPeriod = [...new Set(rows.flatMap(r=>r.echipaIds))];
   const tabBtn = (id, label, count)=>`<button type="button" class="pay-tab ${payView.tab===id?'active':''}" onclick="setPayTab('${id}')">${label}${count!=null?`<span class="pay-tab-count">${count}</span>`:''}</button>`;
   const missingRoster = payLoading ? [] : scoredWithoutRoster(matches);
@@ -4415,9 +4558,9 @@ function renderPlatiBody(){
     </div>
   </div>
 
-  <div class="pay-tabs">${tabBtn('jucatori', t('pl_tabJucatori'), rows.length)}${tabBtn('echipe', t('pl_tabEchipe'), teamsInPeriod.length)}${tabBtn('arbitri', t('pl_tabArbitri'), refereePayRows(payState.from, payState.to).length)}${tabBtn('tarife', t('pl_tabTarife'))}</div>
+  <div class="pay-tabs">${tabBtn('jucatori', t('pl_tabJucatori'), rows.length)}${tabBtn('echipe', t('pl_tabEchipe'), teamsInPeriod.length)}${tabBtn('arbitri', t('pl_tabArbitri'), refereePayRows(payState.from, payState.to).length)}${payState.to >= TARIF_ADMINISTRATOR.deLa ? tabBtn('staff', t('sf_tab')) : ''}${tabBtn('tarife', t('pl_tabTarife'))}</div>
 
-  ${payView.tab==='tarife' ? renderTarife() + renderTarifeArbitri() : payView.tab==='arbitri' ? payRefereesHtml() : payView.tab==='echipe' ? `<div class="table-wrap">${payTeamsHtml()}</div>` : `
+  ${payView.tab==='tarife' ? renderTarife() + renderTarifeArbitri() : payView.tab==='arbitri' ? payRefereesHtml() : payView.tab==='staff' ? payStaffHtml() : payView.tab==='echipe' ? `<div class="table-wrap">${payTeamsHtml()}</div>` : `
   <div class="table-wrap">
     <div class="pay-toolbar">
       <div class="search-bar" style="margin:0">
@@ -4440,6 +4583,7 @@ function renderTarifeArbitri(){
     ${isFullAdmin() ? `<div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,220px)) auto;padding:14px 16px">
       <div class="field"><label>${t('ar2_tOra')}</label><input id="ta-turneu" type="number" min="0" step="any" value="${TARIF_ARBITRI.turneu}"></div>
       <div class="field"><label>${t('pl_retinerePct')}</label><input id="ta-pct" type="number" min="0" max="99" step="0.5" value="${TARIF_ARBITRI.retinerePct}"></div>
+      ${TARIF_ARBITRI.meci!=null ? `<div class="field"><label>${t('ar_tMeci')(fmtDate(TARIF_ARBITRI.meciDeLa))}</label><input id="ta-meci" type="number" min="0" step="any" value="${TARIF_ARBITRI.meci}"></div>` : ''}
       <div class="field" style="justify-content:flex-end"><button class="btn-primary" onclick="saveTarifArbitri()">${t('btn_save')}</button></div>
     </div>` : ''}
   </div>`;
@@ -4818,7 +4962,7 @@ function payLine(id, nume, ref, over){
   return { participantId:id, ref, zero:true, nume, echipe:'', echipaIds:[], meciuri:0, v:0, i:0, cap:0, rez:0, jucator:0, net:0, ret:0, brut:0, brutFreelancer:0, freelancer:true, coef:null, perDay:{}, items:[], ded:{ spal:0, daune:0, antr:0, total:0 }, dePlata:0, ...over };
 }
 function payAddTurnee(row, r){
-  row.zero = false; row.turnee = r.turnee; row.net += r.net; row.brut += r.brut; row.brutFreelancer += r.brut; row.ret += r.brut-r.net; row.dePlata += r.brut;
+  row.zero = false; row.turnee = r.turnee; row.meciuriArb = r.meciuriArb || 0; row.net += r.net; row.brut += r.brut; row.brutFreelancer += r.brut; row.ret += r.brut-r.net; row.dePlata += r.brut;
   r.items.forEach(it=>{ row.perDay[it.day] = (row.perDay[it.day]||0) + it.net; });
   return row;
 }
@@ -4931,7 +5075,7 @@ function renderPlatiExportPreview(){
   if(!box || !payExport) return;
   if(payExport.loading){ box.innerHTML = `<div class="pe-preview muted">${t('pe_calc')}</div>`; if(btn) btn.disabled = true; return; }
   const { rows, matches } = payExportRows();
-  const scored = matches.filter(m=>winnerOf(m)).length, unscored = matches.length - scored;
+  const scored = matches.filter(m=>winnerOf(m) && isPaidMatch(m)).length, unscored = matches.filter(m=>!winnerOf(m) && m.status!=='anulat').length;
   const sum = rows.reduce((s,r)=>s+r.dePlata, 0);
   if(btn) btn.disabled = !rows.length;
   box.innerHTML = rows.length ? `<div class="pe-preview">
@@ -5036,7 +5180,7 @@ function statsRange(){
   if(statsState.mode==='week'){ const f = weekStart(today); return [f, addDays(f,6)]; }
   if(statsState.mode==='month'){ const f = today.slice(0,8)+'01'; return [f, addDays(addMonths(f,1),-1)]; }
   if(statsState.mode==='custom') return [statsState.from||null, statsState.to||null];
-  return [null, null];
+  return sezonInterval();
 }
 // ids of scored matches in the period that DO have a line-up — player stats only count those
 let statsRosterIds = null;
@@ -5085,7 +5229,8 @@ function statsSet(key, value){ statsState[key] = value; if(key==='q') refreshSta
 function refreshStatsTable(){ const box = document.getElementById('stats-table-box'); if(box){ box.innerHTML = statsPlayersTableHtml(); enhanceIcons(box); } else renderStatsBodyOnly(); }
 function statsPlayerTeams(r){
   // ids of the teams a player appeared for, resolved from the names returned by the RPC
-  return (r.echipe||'').split(', ').map(n=>DB.echipe.find(e=>e.nume===n)?.id).filter(Boolean);
+  const sid = sezonCurent()?.id;
+  return (r.echipe||'').split(', ').map(n=>(DB.echipe.find(e=>e.nume===n && e.sezonId===sid) || DB.echipe.find(e=>e.nume===n))?.id).filter(Boolean);
 }
 function statsPlayersFiltered(){
   const q = searchNorm(statsState.q);
@@ -5405,8 +5550,8 @@ function fisaInput(p, f, pre='ep'){
   const id = `${pre}-${f.key}`, v = p[f.key];
   if(f.type==='date') return `<input id="${id}" type="date" value="${esc(v||'')}">`;
   if(f.type==='number') return `<input id="${id}" type="number" min="0" value="${esc(v??'')}">`;
-  if(f.type==='nr') return `<select id="${id}"><option value="">—</option>${[1,2,3,4].map(n=>`<option ${v===n?'selected':''}>${n}</option>`).join('')}</select>`;
-  if(f.type==='team') return `<select id="${id}"><option value="">—</option>${DB.echipe.map(e=>`<option value="${e.id}" ${e.id===v?'selected':''}>${esc(e.nume)}</option>`).join('')}</select>`;
+  if(f.type==='nr') return `<select id="${id}"><option value="">—</option>${[1,2,3,4,5,6].map(n=>`<option ${v===n?'selected':''}>${n}</option>`).join('')}</select>`;
+  if(f.type==='team') return `<select id="${id}"><option value="">—</option>${withCurrent(echipeActive().map(e=>({value:e.id,label:e.nume})), v).map(o=>({id:o.value,nume:echipaName(o.value)})).map(e=>`<option value="${e.id}" ${e.id===v?'selected':''}>${esc(e.nume)}</option>`).join('')}</select>`;
   if(f.type==='role') return `<select id="${id}">${TEAM_ROLES.map(r=>`<option value="${r}" ${r===v?'selected':''}>${esc(trEnum(r))}</option>`).join('')}</select>`;
   if(f.type==='category') return `<select id="${id}"><option value="">${t('pa_nespecificata')}</option>${SPORT_CATEGORIES.map(c=>`<option ${c===v?'selected':''}>${c}</option>`).join('')}</select>`;
   if(f.type==='size') return `<select id="${id}"><option value="">—</option>${PLAYER_SIZES.map(s=>`<option ${s===v?'selected':''}>${s}</option>`).join('')}</select>`;
@@ -5753,7 +5898,11 @@ function applyAppConfig(rows){
   const get = k => { try { return JSON.parse(rows.find(r=>r.key===k)?.value || 'null'); } catch(_){ return null; } };
   const ter = get('terenuri'), antr = get('antrenori'), ta = get('tarif_arbitri');
   TARIF_ARBITRI = { turneu: Number(ta?.turneu) > 0 ? Number(ta.turneu) : DEFAULT_TARIF_ARBITRI.turneu,
-                    retinerePct: Number(ta?.retinerePct) >= 0 && ta?.retinerePct != null ? Number(ta.retinerePct) : DEFAULT_TARIF_ARBITRI.retinerePct };
+                    retinerePct: Number(ta?.retinerePct) >= 0 && ta?.retinerePct != null ? Number(ta.retinerePct) : DEFAULT_TARIF_ARBITRI.retinerePct,
+                    meci: Number(ta?.meci) > 0 ? Number(ta.meci) : null, meciDeLa: ta?.meciDeLa || null };
+  const tadm = get('tarif_administrator'), tman = get('tarif_manager');
+  if(tadm) TARIF_ADMINISTRATOR = { zi:Number(tadm.zi)||0, deLa:tadm.deLa||'2026-12-01' };
+  if(tman) TARIF_MANAGER = { eurMeci:Number(tman.eurMeci)||0, cursEur:Number(tman.cursEur)>0 ? Number(tman.cursEur) : null, deLa:tman.deLa||'2026-12-01' };
   TERENURI = Array.isArray(ter) && ter.length ? ter : DEFAULT_TERENURI.slice();
   TRAINERS = Array.isArray(antr) ? antr : [];
 }
@@ -6318,6 +6467,8 @@ function yearPicker(value, counts, onPick){
 function countsByMonth(rows){ return rows.reduce((c,r)=>{ const m = r.data.slice(0,7); c[m]=(c[m]||0)+1; return c; }, {}); }
 function refereeHours(a){ return (a.oraStart && a.oraStop) ? pauzaDurata(a.oraStart, a.oraStop)/60 : null; }
 function hoursText(h){ return h==null ? '—' : (Math.round(h*100)/100).toLocaleString('ro-RO',{maximumFractionDigits:2})+' h'; }
+// what a referee did in the period: 3×3 tournaments and/or 5×5 games
+function refWorkText(r){ return [r.turnee ? turneeText(r.turnee) : '', r.meciuriArb ? `${r.meciuriArb} ${plural(r.meciuriArb,'mt_meciuriSuffix')}` : ''].filter(Boolean).join(' + ') || turneeText(0); }
 function turneeText(n){ return `${(Math.round(n*100)/100).toLocaleString('ro-RO')} ${plural(n%1 ? 2 : n, 'ar3_unit')}`; }
 function refereeName(id){ const a = arbitru(id); return a ? `${a.nume} ${a.prenume}` : ''; }
 function refereeMonths(){ return Array.from({length:12},(_,k)=>addMonths(`${todayISO().slice(0,7)}-01`,-k).slice(0,7)); }
@@ -6336,6 +6487,17 @@ function refereePayRows(from, to){
     e.items.push({ day, luna:x.luna, turnee:x.turnee, net, brut });
     byRef.set(name, e);
   });
+  if(TARIF_ARBITRI.meci){
+    const games = new Map(DB.meciuri.filter(m=>isPaidMatch(m) && m.data>=from && m.data<=to && (!TARIF_ARBITRI.meciDeLa || m.data>=TARIF_ARBITRI.meciDeLa)).map(m=>[m.id, m]));
+    (DB.meciArbitri||[]).filter(x=>games.has(x.meciId)).sort((a,b)=>(games.get(a.meciId).data+matchSortKey(games.get(a.meciId))).localeCompare(games.get(b.meciId).data+matchSortKey(games.get(b.meciId)))).forEach(x=>{
+      const m = games.get(x.meciId), name = refereeName(x.arbitruId); if(!name) return;
+      const fl = refereeFreelancer(name), net = TARIF_ARBITRI.meci, brut = fl ? refereeGross(net) : net;
+      const e = byRef.get(name) || { arbitru:name, freelancer:fl, ref:arbitru(x.arbitruId), turnee:0, net:0, brut:0, items:[] };
+      e.meciuriArb = (e.meciuriArb||0) + 1; e.net += net; e.brut += brut;
+      e.items.push({ day:m.data, meci:m, net, brut });
+      byRef.set(name, e);
+    });
+  }
   return [...byRef.values()].sort((a,b)=>a.arbitru.localeCompare(b.arbitru,'ro'));
 }
 function refereesOnDay(day, exceptId){ return [...new Set(DB.arbitraj.filter(a=>a.data===day && a.id!==exceptId).map(a=>a.arbitru))]; }
@@ -8258,6 +8420,12 @@ function printReport(){
 /* ══════════════════════ TABEL GOOGLE: sincronizare + săptămâni blocate ══════════════════════ */
 // Sheet sync rules live in supabase/functions/sheet-sync; here: locked weeks, "changed by hand" badges and Setări → Tabel Google.
 let LOCKED_WEEKS = new Set();
+// which Google Sheet the sync buttons and Setări → Tabel Google work with: the season shown decides (3×3 history / 5×5)
+function tbSrc(){
+  return sezonCurent()?.format==='5x5'
+    ? { cfg:'tabel5_config', rpc:'seteaza_tabel5_config', sursa:'tabel5', fn:'sheet5-sync', five:true }
+    : { cfg:'tabel_config', rpc:'seteaza_tabel_config', sursa:'tabel', fn:'sheet-sync', five:false };
+}
 let tabelPending = 0;
 let tabelActiv = false;      // sheet connected → header sync buttons are shown (admins)
 let lastSheetReport = null;  // last quick-sync report, opened from the toast
@@ -8266,8 +8434,8 @@ async function loadSyncMeta(){
   const [locks, pend, cfg, last] = await Promise.all([
     sb.from('saptamani_blocate').select('luni'),
     isFullAdmin() ? sb.from('tabel_jucatori').select('cheie', { count:'exact', head:true }).eq('status','in_asteptare') : Promise.resolve({ count:0 }),
-    isFullAdmin() ? sb.from('tabel_config').select('activ').maybeSingle() : Promise.resolve({ data:null }),
-    isFullAdmin() ? sb.from('sync_rezultate').select('rulat_la,ok').eq('sursa','tabel').order('id', { ascending:false }).limit(1) : Promise.resolve({ data:[] }),
+    isFullAdmin() ? sb.from(tbSrc().cfg).select('activ').maybeSingle() : Promise.resolve({ data:null }),
+    isFullAdmin() ? sb.from('sync_rezultate').select('rulat_la,ok').eq('sursa',tbSrc().sursa).order('id', { ascending:false }).limit(1) : Promise.resolve({ data:[] }),
   ]);
   LOCKED_WEEKS = new Set((locks.data||[]).map(r=>r.luni));
   tabelPending = pend.count || 0;
@@ -8361,7 +8529,9 @@ function matchManualOverride(m){
      || (b.sa??null)!==(m.scorA??null) || (b.sb??null)!==(m.scorB??null) || !!b.ot!==!!m.prelungiri)) return true;
   const lot = b.lot || {};
   return Object.entries(lot).some(([eid, keys])=>{
-    const cur = rosterOf(m.id, eid).map(r=>`${r.participantId}:${r.rol}`).sort();
+    // 5×5 keys also carry whether the sub came on (pid:rol:1/0)
+    const withIn = String(keys[0]||'').split(':').length === 3;
+    const cur = rosterOf(m.id, eid).map(r=>withIn ? `${r.participantId}:${r.rol}:${r.aIntrat?1:0}` : `${r.participantId}:${r.rol}`).sort();
     return rosterLoadedDays.has(m.data) && JSON.stringify(cur) !== JSON.stringify([...keys].sort());
   });
 }
@@ -8381,8 +8551,8 @@ async function loadTabelState(){
   if(tabelState.loading || ICON_PREVIEW_MODE) return;
   tabelState.loading = true;
   const [cfg, last, names] = await Promise.all([
-    sb.from('tabel_config').select('url,cheie,activ,actualizat_la').maybeSingle(),
-    sb.from('sync_rezultate').select('rulat_la,ok,gasite,inserate,actualizate,eroare,detalii').eq('sursa','tabel').order('id', { ascending:false }).limit(1),
+    sb.from(tbSrc().cfg).select('url,cheie,activ,actualizat_la').maybeSingle(),
+    sb.from('sync_rezultate').select('rulat_la,ok,gasite,inserate,actualizate,eroare,detalii').eq('sursa',tbSrc().sursa).order('id', { ascending:false }).limit(1),
     sb.from('tabel_jucatori').select('cheie,nume,participant_id,status,propunere_id,scor,echipa,rating,aparitii,ultima_data').order('nume'),
   ]);
   tabelState = { ...tabelState, loading:false, loaded:true, cfg:cfg.data||null, last:(last.data||[])[0]||null, names:names.data||[] };
@@ -8402,8 +8572,8 @@ function renderTabelGoogle(){
   const count = k => (det[k]||[]).length;
   const playerOpts = DB.participanti.slice().sort((a,b)=>a.nume.localeCompare(b.nume,'ro')).map(p=>({ value:p.id, label:`${p.nume} ${p.prenume}${p.echipaId?' · '+echipaName(p.echipaId):''}` }));
   return `<div class="add-form" id="tabel-google">
-    <div class="form-title">${t('tb_title')}</div>
-    <div class="view-sub" style="margin:-4px 0 14px">${t('tb_sub')}</div>
+    <div class="form-title">${t('tb_title')}${sezoane().length ? ` · ${esc(sezonCurent()?.format.replace('x','×')||'')}` : ''}</div>
+    <div class="view-sub" style="margin:-4px 0 14px">${t(tbSrc().five ? 'tb_sub5' : 'tb_sub')}</div>
 
     <div class="tb-hero ${cfg.activ ? (s.last ? (s.last.ok ? 'ok' : 'err') : '') : 'off'}">
       <div class="tb-hero-info">
@@ -8420,7 +8590,7 @@ function renderTabelGoogle(){
     <details class="tb-setup" ${cfg.activ ? '' : 'open'}>
       <summary>${t('tb_conectare')}</summary>
       <ol class="tb-steps">
-        <li>${t('tb_pas1')}</li>
+        <li>${tbSrc().five ? t('tb_pas1_5') : t('tb_pas1')}</li>
         <li>${t('tb_pas2')}
           <div class="invite-link-row" style="margin-top:8px">
             <input readonly value="${esc(cfg.cheie ? (s.showKey ? cfg.cheie : '•'.repeat(24)) : '')}" placeholder="${esc(t('tb_faraCheie'))}" onclick="this.select()">
@@ -8462,14 +8632,14 @@ function renderTabelGoogle(){
 async function copyText(v){ try { await navigator.clipboard.writeText(v); } catch(e){} }
 async function newTabelKey(replacing){
   if(replacing && !confirm(t('tb_confirmCheieNoua'))) return;
-  const { error } = await sb.rpc('seteaza_tabel_config', { p_url:null, p_cheie_noua:true });
+  const { error } = await sb.rpc(tbSrc().rpc, { p_url:null, p_cheie_noua:true });
   if(error){ alert(t('err_update')+' '+error.message); return; }
   tabelState.showKey = true;
   await loadTabelState();
 }
 async function saveTabelUrl(){
   const url = document.getElementById('tb-url').value.trim();
-  const { error } = await sb.rpc('seteaza_tabel_config', { p_url:url||null, p_cheie_noua:false });
+  const { error } = await sb.rpc(tbSrc().rpc, { p_url:url||null, p_cheie_noua:false });
   if(error){ alert(error.message); return; }
   await loadTabelState();
 }
@@ -8504,7 +8674,7 @@ async function afterNameResolved(created){
 async function runSheetSync(dryRun, quiet){
   if(tabelState.busy) return null;
   tabelState.busy = true; render();
-  const { data, error } = await sb.functions.invoke('sheet-sync', { body:{ dryRun:!!dryRun } });
+  const { data, error } = await sb.functions.invoke(tbSrc().fn, { body:{ dryRun:!!dryRun } });
   tabelState.busy = false;
   if(error || data?.error){ alert(t('tb_eroare')+' '+(data?.error || error?.message || '')); render(); return null; }
   if(!dryRun){
