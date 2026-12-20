@@ -16,6 +16,15 @@
  *   4. Copy the web-app URL (…/exec) and paste it in the app (Setări → Tabel Google 5×5).
  * After editing this script later: Deploy → Manage deployments → edit → Version: New version (the URL stays the same).
  *
+ * If you cannot deploy from inside the spreadsheet (no Deploy rights there): run the same file as your OWN script,
+ * outside the spreadsheet, allowed by Google to read spreadsheets only:
+ *   1. script.google.com → New project → paste this file into Code.gs → Save.
+ *   2. Project Settings → tick "Show appsscript.json"; in appsscript.json add
+ *        "oauthScopes": ["https://www.googleapis.com/auth/spreadsheets.readonly"]
+ *      (read-only: Google itself refuses any write to any spreadsheet from this script).
+ *   3. Script properties: CHEIE = the app's key, and SHEET_ID = the long id in the 5×5 sheet's address
+ *      (docs.google.com/spreadsheets/d/<SHEET_ID>/edit). Then deploy as in steps 3–4 above.
+ *
  * Layout read (BSKT CUP 5×5 Chisinau):
  *   Results:  B Match# · C Date · D Time · E Match status · F Team 1 · G Team 2 · H–O quarters 1–4 (team 1, team 2)
  *             · P–U overtimes 1–3 · V–W Result · X Winner
@@ -33,9 +42,11 @@ const DAY_SHEET = /^\d{2}\.\d{2}\.\d{4}$/;   // 14.12.2026 — "Day template" an
 let TZ_ = 'Europe/Chisinau';
 
 function doGet(e) {
-  const key = PropertiesService.getScriptProperties().getProperty('CHEIE');
+  const props = PropertiesService.getScriptProperties();
+  const key = props.getProperty('CHEIE');
   if (!key || !e || !e.parameter || e.parameter.cheie !== key) return out_({ error: 'unauthorized' });
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheetId = props.getProperty('SHEET_ID');   // set only when the script lives outside the spreadsheet
+  const ss = sheetId ? SpreadsheetApp.openById(sheetId) : SpreadsheetApp.getActiveSpreadsheet();
   TZ_ = ss.getSpreadsheetTimeZone() || TZ_;
   const players = players_(ss);
   return out_({
