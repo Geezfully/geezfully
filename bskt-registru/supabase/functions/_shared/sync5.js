@@ -48,11 +48,14 @@ const sessionDate = (cal, time) => time && Number(time.slice(0, 2)) < NIGHT_UNTI
 const mondayOf = (iso) => { const d = new Date(iso + "T00:00:00Z"); return addDays(iso, -((d.getUTCDay() + 6) % 7)); };
 const pairs = (list) => (list ?? []).map(p => [num(p?.[0]), num(p?.[1])]).filter(p => p[0] != null || p[1] != null);
 
+// supabase-js errors are plain objects: turn them into real errors so the message reaches the log
+const fail = (error, what) => { throw new Error(`${what}: ${error?.message ?? JSON.stringify(error)}${error?.details ? ` (${error.details})` : ""}`); };
+
 async function selectAll(q) {   // PostgREST caps a request at 1000 rows
   const out = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await q().range(from, from + 999);
-    if (error) throw error;
+    if (error) fail(error, "Citire");
     out.push(...(data ?? []));
     if (!data || data.length < 1000) return out;
   }
@@ -92,7 +95,7 @@ export async function runSync5(db, sheet, { dry = false, today = new Date().toIS
 
   // ── registry state ──
   const { data: sez, error: sErr } = await db.from("sezoane").select("*").eq("cod", SEASON).maybeSingle();
-  if (sErr) throw sErr;
+  if (sErr) fail(sErr, "Sezon");
   if (!sez) throw new Error(`Sezonul ${SEASON} lipsește`);
   const echipe = await selectAll(() => db.from("echipe").select("id,nume,sezon_id").eq("sezon_id", sez.id).order("id"));
   const teamIdByName = new Map(echipe.map(e => [e.nume.trim().toLowerCase(), e.id]));
@@ -101,7 +104,7 @@ export async function runSync5(db, sheet, { dry = false, today = new Date().toIS
   const playerName = (id) => { const p = players.find(x => x.id === id); return p ? `${p.nume} ${p.prenume}` : id; };
   const byExactKey = new Map();
   for (const p of players) { const k = nameKey(`${p.nume} ${p.prenume}`); byExactKey.set(k, [...(byExactKey.get(k) ?? []), p.id]); }
-  const mapRows = await selectAll(() => db.from("tabel_jucatori").select("cheie,nume,participant_id,status,aparitii,prima_data,ultima_data").order("cheie"));
+  const mapRows = await selectAll(() => db.from("tabel_jucatori").select("cheie,nume,participant_id,status,propunere_id,scor,echipa,rating,aparitii,prima_data,ultima_data").order("cheie"));
   const nameMap = new Map(mapRows.map(r => [r.cheie, r]));
   const arbitri = await selectAll(() => db.from("arbitri").select("id,nume,prenume").order("id"));
   const refereeByKey = new Map(arbitri.map(a => [nameKey(`${a.nume} ${a.prenume}`), a.id]));
@@ -136,30 +139,33 @@ export async function runSync5(db, sheet, { dry = false, today = new Date().toIS
   for (const r of sheet.jucatori ?? []) see(r[0], null, num(r[1]), null, false);
 
   const resolved = new Map();
+  // every row sent in one upsert must carry the same columns: supabase-js writes a missing one as NULL
   const upserts = [];
+  const nameRow = (x) => ({ cheie: x.cheie, nume: x.nume, participant_id: x.participant_id ?? null, status: x.status, propunere_id: x.propunere_id ?? null,
+    scor: x.scor ?? null, echipa: x.echipa ?? null, rating: x.rating ?? null, aparitii: x.aparitii ?? 0, prima_data: x.prima_data ?? null, ultima_data: x.ultima_data ?? null });
   for (const [k, s] of seen) {
     const row = nameMap.get(k);
     if (row) {
       if (row.participant_id && row.status !== "in_asteptare") resolved.set(k, row.participant_id);
       // the 3×3 counters stay; only extend the date range and the latest team / rating
       const prima = [row.prima_data, s.prima].filter(Boolean).sort()[0] ?? null, ultima = [row.ultima_data, s.ultima].filter(Boolean).sort().pop() ?? null;
-      if (s.lot && (prima !== row.prima_data || ultima !== row.ultima_data)) upserts.push({ cheie: k, nume: row.nume, participant_id: row.participant_id, status: row.status, prima_data: prima, ultima_data: ultima, echipa: s.echipa || null, rating: s.rating });
+      if (s.lot && (prima !== row.prima_data || ultima !== row.ultima_data)) upserts.push(nameRow({ ...row, prima_data: prima, ultima_data: ultima, echipa: s.echipa || row.echipa, rating: s.rating ?? row.rating }));
       continue;
     }
     const base = { cheie: k, nume: s.nume, echipa: s.echipa || null, rating: s.rating, aparitii: s.n, prima_data: s.prima, ultima_data: s.ultima };
     const exact = byExactKey.get(k) ?? [];
     if (exact.length !== 1 && !s.lot) continue;           // only in "Player data", no game yet: not needed yet
-    if (exact.length === 1) { resolved.set(k, exact[0]); upserts.push({ ...base, status: "auto", participant_id: exact[0] }); continue; }
+    if (exact.length === 1) { resolved.set(k, exact[0]); upserts.push(nameRow({ ...base, status: "auto", participant_id: exact[0] })); continue; }
     const fk = words(s.nume).map(fold).sort().join(" ");
     let best = { id: null, scor: 0 };
     for (const p of players) { const sc = similarity(fk, words(`${p.nume} ${p.prenume}`).map(fold).sort().join(" ")); if (sc > best.scor) best = { id: p.id, scor: sc }; }
     const propunere = best.scor >= 0.72 ? best.id : null;
-    upserts.push({ ...base, status: "in_asteptare", participant_id: null, propunere_id: propunere, scor: Math.round(best.scor * 100) / 100 });
+    upserts.push(nameRow({ ...base, status: "in_asteptare", participant_id: null, propunere_id: propunere, scor: Math.round(best.scor * 100) / 100 }));
     note("nume_noi", { nume: s.nume, echipa: s.echipa, propunere: propunere ? playerName(propunere) : null, scor: Math.round(best.scor * 100) / 100 });
   }
   if (!dry) for (let i = 0; i < upserts.length; i += 500) {
     const { error } = await db.from("tabel_jucatori").upsert(upserts.slice(i, i + 500), { onConflict: "cheie" });
-    if (error) throw error;
+    if (error) fail(error, "Nume din tabel");
   }
 
   // ── 3. ratings (Level) and current team (the team of the player's latest 5×5 game) — only while unchanged by hand ──

@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
     if (sheet.format !== "5x5") throw new Error("Tabel 5×5: linkul nu este al tabelului 5×5");
     return json(await runSync5(db, sheet, { dry: body.dryRun === true }));
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+    const msg = e instanceof Error ? e.message : ((e as { message?: string })?.message ?? JSON.stringify(e));
     if (body.dryRun !== true) await db.from("sync_rezultate").insert({ complet: false, ok: false, sursa: "tabel5", eroare: msg, detalii: {} });
     return json({ error: msg }, 500);
   }
