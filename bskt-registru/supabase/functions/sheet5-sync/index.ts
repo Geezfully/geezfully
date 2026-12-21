@@ -28,7 +28,8 @@ Deno.serve(async (req) => {
     const { data: a } = u?.user ? await db.from("administratori").select("rol").eq("id", u.user.id).maybeSingle() : { data: null };
     if (a?.rol !== "admin") return json({ error: "unauthorized" }, 401);
   }
-  const body = await req.json().catch(() => ({})) as { dryRun?: boolean };
+  // force: apply big changes from the scheduled call too (used once by hand to repair; the cron job never sends it)
+  const body = await req.json().catch(() => ({})) as { dryRun?: boolean; force?: boolean };
 
   try {
     const { data: cfg } = await db.from("tabel5_config").select("url,cheie,activ").maybeSingle();
@@ -39,6 +40,20 @@ Deno.serve(async (req) => {
     const sheet = await res.json().catch(() => null);
     if (!sheet || sheet.error) throw new Error(`Tabel 5×5: ${sheet?.error ?? "răspuns invalid"}`);
     if (sheet.format !== "5x5") throw new Error("Tabel 5×5: linkul nu este al tabelului 5×5");
+    // The scheduled run never applies big changes on its own: it first simulates, and stops when the sheet would swap
+    // teams in existing games, remove more than 2 scores or create new teams. An admin's "Sincronizează" applies them.
+    if (viaCron && body.dryRun !== true && body.force !== true) {
+      const pre = await runSync5(db, sheet, { dry: true });
+      const why = [];
+      if (pre.rezumat.echipe_schimbate > 0) why.push(`${pre.rezumat.echipe_schimbate} meciuri și-ar schimba echipele`);
+      if (pre.rezumat.scoruri_sterse > 2) why.push(`${pre.rezumat.scoruri_sterse} meciuri și-ar pierde scorul`);
+      if (pre.echipe_noi.length) why.push(`echipe noi: ${pre.echipe_noi.join(", ")}`);
+      if (why.length) {
+        const msg = `Sincronizarea automată s-a oprit: ${why.join("; ")}. Verificați tabelul, apoi Simulează și Sincronizează din aplicație.`;
+        await db.from("sync_rezultate").insert({ complet: false, ok: false, sursa: "tabel5", eroare: msg, detalii: { ...pre, oprit: true } });
+        return json({ error: msg }, 409);
+      }
+    }
     return json(await runSync5(db, sheet, { dry: body.dryRun === true }));
   } catch (e) {
     const msg = e instanceof Error ? e.message : ((e as { message?: string })?.message ?? JSON.stringify(e));

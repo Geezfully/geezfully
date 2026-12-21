@@ -27,14 +27,16 @@
  *   4. Script properties: CHEIE = the app's key, and SHEET_ID = the long id in the 5×5 sheet's address
  *      (docs.google.com/spreadsheets/d/<SHEET_ID>/edit). Then deploy as in steps 3–4 above.
  *
- * Layout read (BSKT CUP 5×5 Chisinau):
- *   Results:  B Match# · C Date · D Time · E Match status · F Team 1 · G Team 2 · H–O quarters 1–4 (team 1, team 2)
- *             · P–U overtimes 1–3 · V–W Result · X Winner
- *   Day sheets named dd.mm.yyyy: one block per game — "Match#" in A with the number in B and the start time in D;
- *             next row: team 1 in A, "vs" in I, team 2 in J; four rows down: players [Jersey#, Name, Level] in A–C and
- *             J–L (6 rows); referees next to "Judge 1"/"Judge 2" (S → T); on the last player row, U / V = whether
- *             team 1's / team 2's sub came on (1 / 0).
- *   Player data: B Name · C Level; I Team Names (the 5×5 teams).
+ * Layout read (BSKT CUP 5×5 Chisinau). Columns are found by their HEADINGS, never by position, so inserting or
+ * moving a column does not shift the data (21.12.2026 a column added after Time did exactly that). A heading that
+ * cannot be found makes the script answer with an error, and the register then changes nothing.
+ *   Results:  heading row with Match# · Date · Time · Match status · Team 1 · Team 2 · 1–4 quarter · Overtime1–3 ·
+ *             Result · Winner (quarters, overtimes and Result span two columns: team 1, team 2).
+ *   Day sheets named dd.mm.yyyy: one block per game — "Match#" with the number to its right, "Start time" with the
+ *             time to its right; next row: team 1, "vs", team 2; then a row of headings "Jersey#", "Name", "Level"
+ *             for each side, a sub-heading row, and 6 player rows; referees to the right of "Judge 1" / "Judge 2";
+ *             "Запасной 1 играл" / "Запасной 2 играл" columns say (1 / 0) whether team 1's / team 2's sub came on.
+ *   Player data: headings Name · Level · Team Names (the 5×5 teams).
  */
 
 const SHEET_RESULTS = 'Results';
@@ -51,19 +53,22 @@ function doGet(e) {
   const book = sheetId ? apiBook_(sheetId) : appBook_(SpreadsheetApp.getActiveSpreadsheet());
   TZ_ = book.timeZone || TZ_;
   const days = book.names.filter(n => DAY_SHEET.test(n));
-  const got = book.read([
-    { sheet: SHEET_RESULTS, fromRow: 3, width: 24 },
-    { sheet: SHEET_PLAYERS, fromRow: 2, width: 9 },
-  ].concat(days.map(n => ({ sheet: n }))));
-  const players = players_(got[1]);
-  return out_({
-    format: '5x5',
-    generat: new Date().toISOString(),
-    rezultate: results_(got[0]),
-    zile: days.map((n, i) => day_(n, got[2 + i])),
-    jucatori: players.jucatori,
-    echipe: players.echipe,
-  });
+  const got = book.read([{ sheet: SHEET_RESULTS }, { sheet: SHEET_PLAYERS }].concat(days.map(n => ({ sheet: n }))));
+  try {
+    const res = results_(got[0]);
+    const players = players_(got[1]);
+    return out_({
+      format: '5x5',
+      generat: new Date().toISOString(),
+      coloane: res.coloane,
+      rezultate: res.rows,
+      zile: days.map((n, i) => day_(n, got[2 + i])),
+      jucatori: players.jucatori,
+      echipe: players.echipe,
+    });
+  } catch (err) {
+    return out_({ error: String(err && err.message || err) });   // the register logs it and changes nothing
+  }
 }
 
 // Two ways to read the same cells, both read-only. read() takes [{ sheet, fromRow?, width? }] (no fromRow = the whole
@@ -118,50 +123,88 @@ function apiBook_(id) {
   };
 }
 
+// Headings are compared without case and spaces: "Overtime 1" = "Overtime1", "Match status" = "matchstatus"
+const hkey_ = (x) => String(x == null ? '' : x).toLowerCase().replace(/\s+/g, '');
+const findCol_ = (row, label) => (row || []).findIndex(x => hkey_(x) === hkey_(label));
+
 // One object per game row that has a number, a date and both teams
 function results_(d) {
-  if (!d) return [];
+  if (!d) throw new Error('Foaia "' + SHEET_RESULTS + '" lipsește');
   const raw = d.raw, v = d.shown;
-  const pair = (r, c) => [v[r][c], v[r][c + 1]];
+  let h = -1;
+  for (let r = 0; r < Math.min(v.length, 8) && h < 0; r++) if (findCol_(v[r], 'Match#') >= 0) h = r;
+  if (h < 0) throw new Error('Foaia "' + SHEET_RESULTS + '": nu găsesc rândul cu titlul Match#');
+  const head = v[h];
+  const col = {};
+  [['nr', 'Match#'], ['data', 'Date'], ['ora', 'Time'], ['status', 'Match status'], ['a', 'Team 1'], ['b', 'Team 2'],
+   ['q1', '1 quarter'], ['q2', '2 quarter'], ['q3', '3 quarter'], ['q4', '4 quarter'],
+   ['ot1', 'Overtime1'], ['ot2', 'Overtime2'], ['ot3', 'Overtime3'], ['rez', 'Result'], ['castigator', 'Winner']]
+    .forEach(([k, label]) => { col[k] = findCol_(head, label); });
+  const missing = ['nr', 'data', 'status', 'a', 'b', 'rez'].filter(k => col[k] < 0);
+  if (missing.length) throw new Error('Foaia "' + SHEET_RESULTS + '": lipsesc coloanele ' + missing.join(', '));
+  const at = (r, c) => (c >= 0 && v[r][c] !== undefined ? v[r][c] : '');
+  const pair = (r, c) => [at(r, c), c >= 0 ? at(r, c + 1) : ''];
   const out = [];
-  for (let r = 0; r < v.length; r++) {
-    if (v[r][1] === '' || v[r][5] === '' || v[r][6] === '') continue;
+  for (let r = h + 1; r < v.length; r++) {
+    if (!/^\d+$/.test(String(at(r, col.nr)).trim()) || at(r, col.a) === '' || at(r, col.b) === '') continue;
     out.push({
-      nr: v[r][1], data: date_(raw[r][2], v[r][2]), ora: time_(raw[r][3], v[r][3]), status: v[r][4],
-      a: v[r][5], b: v[r][6],
-      sferturi: [pair(r, 7), pair(r, 9), pair(r, 11), pair(r, 13)],
-      prelungiri: [pair(r, 15), pair(r, 17), pair(r, 19)],
-      sa: v[r][21], sb: v[r][22], castigator: v[r][23],
+      nr: at(r, col.nr), data: date_(raw[r][col.data], at(r, col.data)),
+      ora: col.ora >= 0 ? time_(raw[r][col.ora], at(r, col.ora)) : '', status: at(r, col.status),
+      a: at(r, col.a), b: at(r, col.b),
+      sferturi: [pair(r, col.q1), pair(r, col.q2), pair(r, col.q3), pair(r, col.q4)],
+      prelungiri: [pair(r, col.ot1), pair(r, col.ot2), pair(r, col.ot3)],
+      sa: at(r, col.rez), sb: at(r, col.rez + 1), castigator: at(r, col.castigator),
     });
   }
-  return out;
+  return { rows: out, coloane: head.filter(x => x !== '') };
 }
 
 // One day sheet: { foaie, data, blocuri: [{ nr, ora, a, b, castigator, arbitri, rezerveIntrat, jucA, jucB }] }
+// Every position is taken from the labels of the block, so a column inserted in a day sheet does not shift the data.
 function day_(name, d) {
   const v = d ? d.shown : [], raw = d ? d.raw : [];
-  const cell = (r, c) => (v[r] && v[r][c] !== undefined ? v[r][c] : '');
+  const cell = (r, c) => (c >= 0 && v[r] && v[r][c] !== undefined ? v[r][c] : '');
+  // Match# and Start time always have a value: take the first filled cell to the right (up to 3), skipping an added column
+  const rightOf = (r, c) => { if (c < 0) return -1; for (let k = c + 1; k <= c + 3; k++) if (cell(r, k) !== '') return k; return c + 1; };
   const blocuri = [];
-  for (let r = 0; r + 4 < v.length; r++) {
-    if (cell(r, 0) !== 'Match#') continue;
-    const side = (c) => [4, 5, 6, 7, 8, 9].map(k => [cell(r + k, c), cell(r + k, c + 1), cell(r + k, c + 2)]).filter(p => p[1] !== '');
-    const judge = (label) => { for (let k = 0; k < 6; k++) if (cell(r + k, 18) === label) return cell(r + k, 19); return ''; };
+  for (let r = 0; r < v.length; r++) {
+    const cm = findCol_(v[r], 'Match#');
+    if (cm < 0) continue;
+    let hr = -1;                                   // the heading row "Jersey# · Name · Level"
+    for (let k = r + 1; k <= r + 4 && k < v.length && hr < 0; k++) if (findCol_(v[k], 'Jersey#') >= 0) hr = k;
+    if (hr < 0) throw new Error('Foaia "' + name + '": meciul de pe rândul ' + (r + 1) + ' nu are titlurile Jersey# / Name / Level');
+    const heads = v[hr].map(hkey_);
+    const jerseys = heads.reduce((a, x, i) => (x === 'jersey#' ? a.concat(i) : a), []);
+    if (jerseys.length < 2) throw new Error('Foaia "' + name + '": meciul de pe rândul ' + (r + 1) + ' nu are două loturi');
+    const colAfter = (from, label) => { for (let c = from; c < heads.length; c++) if (heads[c] === hkey_(label)) return c; return -1; };
+    const sideCols = (j) => [j, colAfter(j, 'Name'), colAfter(j, 'Level')];
+    const [cA, cB] = jerseys;
+    const playerRows = [2, 3, 4, 5, 6, 7].map(k => hr + k);   // after the heading and the sub-heading (G W L %) rows
+    const side = (cols) => playerRows.map(k => cols.map(c => cell(k, c))).filter(p => p[1] !== '');
+    // Winner / Judge are often empty, so their value is the cell right next to the label
+    const label = (text) => { for (let k = r; k <= hr + 7; k++) { const c = findCol_(v[k], text); if (c >= 0) return cell(k, c + 1); } return ''; };
+    const ct = rightOf(r, findCol_(v[r], 'Start time'));
+    const s1 = findCol_(v[hr], 'Запасной 1 играл'), s2 = findCol_(v[hr], 'Запасной 2 играл');
     let subs = ['', ''];
-    for (let k = 9; k >= 4; k--) if (cell(r + k, 20) !== '' || cell(r + k, 21) !== '') { subs = [cell(r + k, 20), cell(r + k, 21)]; break; }
-    blocuri.push({ nr: cell(r, 1), ora: time_(raw[r] ? raw[r][3] : '', cell(r, 3)), castigator: cell(r, 15),
-                   a: cell(r + 1, 0), b: cell(r + 1, 9), arbitri: [judge('Judge 1'), judge('Judge 2')], rezerveIntrat: subs,
-                   jucA: side(0), jucB: side(9) });
+    for (let i = playerRows.length - 1; i >= 0; i--) { const k = playerRows[i]; if (cell(k, s1) !== '' || cell(k, s2) !== '') { subs = [cell(k, s1), cell(k, s2)]; break; } }
+    blocuri.push({ nr: cell(r, rightOf(r, cm)), ora: ct >= 0 ? time_(raw[r] ? raw[r][ct] : '', cell(r, ct)) : '', castigator: label('Winner'),
+                   a: cell(r + 1, cA), b: cell(r + 1, cB), arbitri: [label('Judge 1'), label('Judge 2')], rezerveIntrat: subs,
+                   jucA: side(sideCols(cA)), jucB: side(sideCols(cB)) });
+    r = hr + 7;
   }
   return { foaie: name, data: name, blocuri };
 }
 
-// Player data: [Name, Level] and the list of 5×5 team names (column I)
+// Player data: [Name, Level] and the list of 5×5 team names, by their headings
 function players_(d) {
-  if (!d) return { jucatori: [], echipe: [] };
-  const v = d.shown;
+  if (!d || !d.shown.length) return { jucatori: [], echipe: [] };
+  const v = d.shown, head = v[0];
+  const cn = findCol_(head, 'Name'), cl = findCol_(head, 'Level'), ct = findCol_(head, 'Team Names');
+  if (cn < 0 || cl < 0) throw new Error('Foaia "' + SHEET_PLAYERS + '": lipsesc coloanele Name / Level');
+  const rows = v.slice(1);
   return {
-    jucatori: v.filter(r => r[1] !== '').map(r => [r[1], r[2]]),
-    echipe: v.map(r => r[8]).filter(n => n !== ''),
+    jucatori: rows.filter(r => r[cn] !== '').map(r => [r[cn], r[cl]]),
+    echipe: ct >= 0 ? rows.map(r => r[ct]).filter(n => n !== '') : [],
   };
 }
 

@@ -9,12 +9,29 @@
 // - a match deleted by hand (meciuri_sterse "nr5:<nr>") is never re-created; a locked week is never touched
 // - names link automatically only on an exact match (any word order, no diacritics); the rest wait in tabel_jucatori
 // - status: FINAL SCORE = played and paid; TEST = paid but kept out of statistics; CANCELLED = cancelled; else scheduled
+// - a sheet that reads wrong (a team called TEST / UPCOMING, a time or a number where a team or status belongs: columns
+//   moved) stops the sync before anything is written; the counters in raport.rezumat let the scheduled run refuse
+//   big changes (teams swapped in existing games, scores removed), which only an admin's manual run may apply
 // - line-up: up to 6 per side, the 6th listed is the sub ("Запасной 1/2 играл" says whether team 1's / team 2's sub
 //   came on); captain = highest Level in the side (first listed on a tie)
 
 const NIGHT_UNTIL = 6;
 const SEASON = "5x5-2026";
 const STATUS = { "FINAL SCORE": "jucat", "FINAL": "jucat", "TEST": "test", "CANCELLED": "anulat", "CANCELED": "anulat" };
+const STATUS_WORDS = new Set([...Object.keys(STATUS), "UPCOMING", "SCHEDULED"]);
+// a value that cannot be a team name: a status word, a time, a date or a plain number
+const notATeam = (t) => { const u = String(t ?? "").trim().toUpperCase(); return STATUS_WORDS.has(u) || /^\d{1,2}:\d{2}/.test(u) || /^\d{1,2}\.\d{1,2}\.\d{2,4}$/.test(u) || /^\d+([.,]\d+)?$/.test(u); };
+// Refuse a sheet whose columns are read in the wrong place; nothing has been written when this throws
+export function checkSheet(sheet) {
+  const bad = [];
+  for (const r of sheet.rezultate ?? []) {
+    for (const t of [r.a, r.b]) if (notATeam(t)) bad.push(`Results #${r.nr}: echipa „${t}”`);
+    const st = String(r.status ?? "").trim();
+    if (st && (/^\d/.test(st) || (!STATUS_WORDS.has(st.toUpperCase()) && !notATeam(st) && (sheet.rezultate ?? []).some(x => x.a === st || x.b === st)))) bad.push(`Results #${r.nr}: statut „${st}”`);
+  }
+  for (const z of sheet.zile ?? []) for (const b of z.blocuri ?? []) for (const t of [b.a, b.b]) if (t && notATeam(t)) bad.push(`${z.foaie} #${b.nr}: echipa „${t}”`);
+  if (bad.length) throw new Error(`Tabelul 5×5 pare să-și fi schimbat structura (coloane adăugate sau mutate), nu s-a modificat nimic: ${bad.slice(0, 4).join("; ")}${bad.length > 4 ? ` … (${bad.length})` : ""}`);
+}
 
 const strip = (s) => String(s ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const words = (s) => strip(s).replace(/[^a-z ]+/g, " ").split(/\s+/).filter(Boolean);
@@ -88,7 +105,9 @@ export function readSheet(sheet) {
 }
 
 export async function runSync5(db, sheet, { dry = false, today = new Date().toISOString().slice(0, 10) } = {}) {
-  const raport = { conflicte: [], blocate: [], nume_noi: [], loturi_in_asteptare: [], echipe_noi: [], arbitri_necunoscuti: [], schimbari: [], erori: [] };
+  checkSheet(sheet);
+  const raport = { conflicte: [], blocate: [], nume_noi: [], loturi_in_asteptare: [], echipe_noi: [], arbitri_necunoscuti: [], schimbari: [], erori: [],
+    rezumat: { echipe_schimbate: 0, scoruri_sterse: 0 } };
   const stats = { complet: true, ok: false, pagini: 1 + (sheet.zile?.length ?? 0), gasite: 0, inserate: 0, actualizate: 0, sterse: 0, ignorate: 0 };
   const note = (k, v) => raport[k].push(v);
   const games = readSheet(sheet);
@@ -239,6 +258,8 @@ export async function runSync5(db, sheet, { dry = false, today = new Date().toIS
     } else if (scored && JSON.stringify(m.scor_detalii ?? null) !== JSON.stringify(g.detalii) && untouched && !isLocked(now.data)) patch.scor_detalii = g.detalii;
     if (untouched && !isLocked(now.data) && (!baza || !same({ ...baza, st: baza.st ?? now.st }, want))) { patch.sync_baza = { ...want, lot: baza?.lot ?? {} }; patch.tabel_actualizat_la = stamp; }
     const teamsChange = "echipa_a_id" in patch && (patch.echipa_a_id !== now.a || patch.echipa_b_id !== now.b);
+    if (teamsChange) raport.rezumat.echipe_schimbate++;
+    if ("scor_a" in patch && now.sa != null && patch.scor_a == null) raport.rezumat.scoruri_sterse++;
     if (teamsChange) patch.sync_baza = { ...(patch.sync_baza ?? baza ?? want), lot: {} };
     if (Object.keys(patch).length && !isLocked(now.data)) {
       if (!dry) {
