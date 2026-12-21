@@ -140,6 +140,9 @@ function results_(d) {
    ['q1', '1 quarter'], ['q2', '2 quarter'], ['q3', '3 quarter'], ['q4', '4 quarter'],
    ['ot1', 'Overtime1'], ['ot2', 'Overtime2'], ['ot3', 'Overtime3'], ['rez', 'Result'], ['castigator', 'Winner']]
     .forEach(([k, label]) => { col[k] = findCol_(head, label); });
+  // the start time: "Time Local" first (the sheet has "Time Kyiv" and "Time Local" since 21.12), else any "Time…" heading
+  if (col.ora < 0) col.ora = findCol_(head, 'Time Local');
+  if (col.ora < 0) col.ora = head.findIndex(x => /^time/.test(hkey_(x)));
   const missing = ['nr', 'data', 'status', 'a', 'b', 'rez'].filter(k => col[k] < 0);
   if (missing.length) throw new Error('Foaia "' + SHEET_RESULTS + '": lipsesc coloanele ' + missing.join(', '));
   const at = (r, c) => (c >= 0 && v[r][c] !== undefined ? v[r][c] : '');

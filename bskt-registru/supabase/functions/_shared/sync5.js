@@ -86,7 +86,7 @@ export function readSheet(sheet) {
     if (nr == null || !cal) continue;
     const status = STATUS[String(r.status ?? "").trim().toUpperCase()] ?? "programat";
     const ot = pairs(r.prelungiri).filter(p => (p[0] ?? 0) + (p[1] ?? 0) > 0);
-    games.set(nr, { nr, data: sessionDate(cal, ora), ora, status, statusTabel: String(r.status ?? "").trim(), a: String(r.a ?? "").trim(), b: String(r.b ?? "").trim(),
+    games.set(nr, { nr, cal, data: sessionDate(cal, ora), ora, status, statusTabel: String(r.status ?? "").trim(), a: String(r.a ?? "").trim(), b: String(r.b ?? "").trim(),
       sa: num(r.sa), sb: num(r.sb), detalii: { sferturi: pairs(r.sferturi), prelungiri: ot }, juc: null, arbitri: [], rezerve: [] });
   }
   for (const z of sheet.zile ?? []) for (const b of z.blocuri ?? []) {
@@ -97,6 +97,8 @@ export function readSheet(sheet) {
         sa: null, sb: null, detalii: null, juc: null, arbitri: [], rezerve: [], faraRezultat: true };
       games.set(nr, x); return x;
     })();
+    // Results without a start time (its "Time" column renamed or moved): the day tab's "Start time" stands in
+    if (!g.ora && parseTime(b.ora)) { g.ora = parseTime(b.ora); if (g.cal) g.data = sessionDate(g.cal, g.ora); }
     g.juc = { a: String(b.a ?? "").trim(), b: String(b.b ?? "").trim(), jucA: b.jucA ?? [], jucB: b.jucB ?? [] };
     g.arbitri = (b.arbitri ?? []).map(s => String(s ?? "").trim()).filter(Boolean);
     g.rezerve = [num(b.rezerveIntrat?.[0]) === 1, num(b.rezerveIntrat?.[1]) === 1];
@@ -234,7 +236,7 @@ export async function runSync5(db, sheet, { dry = false, today = new Date().toIS
     if (!m) {
       if (isLocked(g.data)) { note("blocate", { nr: g.nr, data: g.data, motiv: "meci nou într-o săptămână blocată" }); continue; }
       note("schimbari", { nr: g.nr, nou: `${g.a} – ${g.b}`, data: g.data, ora: g.ora, status: want.st, scor: scored ? `${g.sa}:${g.sb}` : null });
-      const row = { nr: g.nr, data: g.data, ora: g.ora, echipa_a_id: a, echipa_b_id: b, scor_a: want.sa, scor_b: want.sb, prelungiri: want.ot, status: want.st,
+      const row = { nr: g.nr, data: g.data, ora: g.ora || null, echipa_a_id: a, echipa_b_id: b, scor_a: want.sa, scor_b: want.sb, prelungiri: want.ot, status: want.st,
         scor_detalii: scored ? g.detalii : null, sursa: "tabel", sync_baza: { ...want, lot: {} }, sincronizat_la: stamp, tabel_actualizat_la: stamp };
       if (!dry) {
         const { data: ins, error } = await db.from("meciuri").insert(row).select("*").single();
@@ -252,7 +254,7 @@ export async function runSync5(db, sheet, { dry = false, today = new Date().toIS
       if (!untouched) note("conflicte", { tip: "meci", nr: g.nr, aplicatie: `${teamName(now.a)} ${now.sa ?? "–"}:${now.sb ?? "–"} ${teamName(now.b)} · ${now.data} ${now.ora} · ${now.st}`, tabel: `${g.a} ${want.sa ?? "–"}:${want.sb ?? "–"} ${g.b} · ${want.data} ${want.ora} · ${want.st}` });
       else if (isLocked(now.data) || isLocked(want.data)) note("blocate", { nr: g.nr, data: now.data, motiv: "meciul diferă în tabel" });
       else {
-        Object.assign(patch, { data: want.data, ora: want.ora, echipa_a_id: a, echipa_b_id: b, scor_a: want.sa, scor_b: want.sb, prelungiri: want.ot, status: want.st, scor_detalii: scored ? g.detalii : null });
+        Object.assign(patch, { data: want.data, ora: want.ora || null, echipa_a_id: a, echipa_b_id: b, scor_a: want.sa, scor_b: want.sb, prelungiri: want.ot, status: want.st, scor_detalii: scored ? g.detalii : null });
         note("schimbari", { nr: g.nr, inainte: `${teamName(now.a)} ${now.sa ?? "–"}:${now.sb ?? "–"} ${teamName(now.b)} · ${now.st}`, dupa: `${g.a} ${want.sa ?? "–"}:${want.sb ?? "–"} ${g.b} · ${want.st}` });
       }
     } else if (scored && JSON.stringify(m.scor_detalii ?? null) !== JSON.stringify(g.detalii) && untouched && !isLocked(now.data)) patch.scor_detalii = g.detalii;
@@ -263,9 +265,10 @@ export async function runSync5(db, sheet, { dry = false, today = new Date().toIS
     if (teamsChange) patch.sync_baza = { ...(patch.sync_baza ?? baza ?? want), lot: {} };
     if (Object.keys(patch).length && !isLocked(now.data)) {
       if (!dry) {
-        if (teamsChange) await db.from("meci_jucatori").delete().eq("meci_id", m.id);
+        // save the game first; its old line-ups go only once the save worked (a failed save keeps them)
         const { data: up, error } = await db.from("meciuri").update(patch).eq("id", m.id).select("*").single();
         if (error) { note("erori", `#${g.nr}: ${error.message}`); continue; }
+        if (teamsChange) { const del = await db.from("meci_jucatori").delete().eq("meci_id", m.id); if (del.error) note("erori", `#${g.nr} loturi: ${del.error.message}`); }
         Object.assign(m, up);
       } else Object.assign(m, patch);
       if ("scor_a" in patch || "status" in patch || "data" in patch) stats.actualizate++;
