@@ -10,15 +10,17 @@
 // - names link automatically only on an exact match (any word order, no diacritics); the rest wait in tabel_jucatori
 // - status: FINAL SCORE = played and paid; TEST = paid but kept out of statistics; CANCELLED = cancelled; else scheduled
 // - a sheet that reads wrong (a team called TEST / UPCOMING, a time or a number where a team or status belongs: columns
-//   moved) stops the sync before anything is written; the counters in raport.rezumat let the scheduled run refuse
-//   big changes (teams swapped in existing games, scores removed), which only an admin's manual run may apply
+//   moved) stops the sync before anything is written
+// - prudent (the scheduled run): a game that already has a score never changes teams, and a team missing from the
+//   sheet's own "Team Names" list is not created; those wait in raport.oprite for an admin's manual run while every
+//   other game syncs. Teams swapped in a game without a score are a normal schedule change and go through
 // - line-up: up to 6 per side, the 6th listed is the sub ("Запасной 1/2 играл" says whether team 1's / team 2's sub
 //   came on); captain = highest Level in the side (first listed on a tie)
 
 const NIGHT_UNTIL = 6;
 const SEASON = "5x5-2026";
 const STATUS = { "FINAL SCORE": "jucat", "FINAL": "jucat", "TEST": "test", "CANCELLED": "anulat", "CANCELED": "anulat" };
-const STATUS_WORDS = new Set([...Object.keys(STATUS), "UPCOMING", "SCHEDULED"]);
+const STATUS_WORDS = new Set([...Object.keys(STATUS), "UPCOMING", "SCHEDULED", "START", "LIVE"]);
 // a value that cannot be a team name: a status word, a time, a date or a plain number
 const notATeam = (t) => { const u = String(t ?? "").trim().toUpperCase(); return STATUS_WORDS.has(u) || /^\d{1,2}:\d{2}/.test(u) || /^\d{1,2}\.\d{1,2}\.\d{2,4}$/.test(u) || /^\d+([.,]\d+)?$/.test(u); };
 // Refuse a sheet whose columns are read in the wrong place; nothing has been written when this throws
@@ -59,6 +61,7 @@ export function parseDate(s) {   // "14.12.2026" | "2026-12-14"
   return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
 }
 export function parseTime(s) { const m = String(s ?? "").match(/(\d{1,2}):(\d{2})/); return m ? `${m[1].padStart(2, "0")}:${m[2]}` : null; }
+const yes = (s) => /^(true|1)$/i.test(String(s ?? "").trim());   // a sheet checkbox (TRUE / FALSE) or a typed 1 / 0
 const num = (s) => { const n = Number(String(s ?? "").replace(",", ".").trim()); return String(s ?? "").trim() !== "" && Number.isFinite(n) ? n : null; };
 function addDays(iso, n) { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 const sessionDate = (cal, time) => time && Number(time.slice(0, 2)) < NIGHT_UNTIL ? addDays(cal, -1) : cal;
@@ -101,15 +104,15 @@ export function readSheet(sheet) {
     if (!g.ora && parseTime(b.ora)) { g.ora = parseTime(b.ora); if (g.cal) g.data = sessionDate(g.cal, g.ora); }
     g.juc = { a: String(b.a ?? "").trim(), b: String(b.b ?? "").trim(), jucA: b.jucA ?? [], jucB: b.jucB ?? [] };
     g.arbitri = (b.arbitri ?? []).map(s => String(s ?? "").trim()).filter(Boolean);
-    g.rezerve = [num(b.rezerveIntrat?.[0]) === 1, num(b.rezerveIntrat?.[1]) === 1];
+    g.rezerve = [yes(b.rezerveIntrat?.[0]), yes(b.rezerveIntrat?.[1])];
   }
   return [...games.values()].sort((x, y) => x.nr - y.nr);
 }
 
-export async function runSync5(db, sheet, { dry = false, today = new Date().toISOString().slice(0, 10) } = {}) {
+export async function runSync5(db, sheet, { dry = false, prudent = false } = {}) {
   checkSheet(sheet);
-  const raport = { conflicte: [], blocate: [], nume_noi: [], loturi_in_asteptare: [], echipe_noi: [], arbitri_necunoscuti: [], schimbari: [], erori: [],
-    rezumat: { echipe_schimbate: 0, scoruri_sterse: 0 } };
+  const raport = { conflicte: [], blocate: [], nume_noi: [], loturi_in_asteptare: [], echipe_noi: [], arbitri_necunoscuti: [], schimbari: [], erori: [], oprite: [],
+    rezumat: { scoruri_sterse: 0 } };
   const stats = { complet: true, ok: false, pagini: 1 + (sheet.zile?.length ?? 0), gasite: 0, inserate: 0, actualizate: 0, sterse: 0, ignorate: 0 };
   const note = (k, v) => raport[k].push(v);
   const games = readSheet(sheet);
@@ -137,8 +140,10 @@ export async function runSync5(db, sheet, { dry = false, today = new Date().toIS
   const sheetTeams = new Set();
   for (const g of games) for (const n of [g.a, g.b, g.juc?.a, g.juc?.b]) if (n) sheetTeams.add(n);
   for (const n of sheet.echipe ?? []) if (String(n ?? "").trim()) sheetTeams.add(String(n).trim());
+  const listed = new Set((sheet.echipe ?? []).map(n => String(n ?? "").trim().toLowerCase()));
   for (const n of sheetTeams) {
     if (teamIdByName.has(n.toLowerCase())) continue;
+    if (prudent && !listed.has(n.toLowerCase())) { note("oprite", `echipă necunoscută „${n}”`); continue; }
     note("echipe_noi", n);
     if (dry) { teamIdByName.set(n.toLowerCase(), `nou-${n}`); continue; }
     const { data: e, error } = await db.from("echipe").insert({ nume: n, sezon_id: sez.id, activ: true }).select("id,nume,sezon_id").single();
@@ -231,8 +236,9 @@ export async function runSync5(db, sheet, { dry = false, today = new Date().toIS
     stats.gasite++;
     if (tomb.has(`nr5:${g.nr}`)) continue;                                  // deleted by hand — stays deleted
     const scored = g.sa != null && g.sb != null && g.sa !== g.sb && (g.status === "jucat" || g.status === "test");
-    const want = { data: g.data, ora: g.ora ?? "", a, b, sa: scored ? g.sa : null, sb: scored ? g.sb : null, st: g.status === "jucat" && !scored ? "programat" : g.status, ot: scored && g.detalii.prelungiri.length > 0 };
     const m = byNr.get(g.nr);
+    // a time the sheet no longer gives keeps the one already saved
+    const want = { data: g.data, ora: g.ora ?? String(m?.ora ?? "").slice(0, 5), a, b, sa: scored ? g.sa : null, sb: scored ? g.sb : null, st: g.status === "jucat" && !scored ? "programat" : g.status, ot: scored && g.detalii.prelungiri.length > 0 };
     if (!m) {
       if (isLocked(g.data)) { note("blocate", { nr: g.nr, data: g.data, motiv: "meci nou într-o săptămână blocată" }); continue; }
       note("schimbari", { nr: g.nr, nou: `${g.a} – ${g.b}`, data: g.data, ora: g.ora, status: want.st, scor: scored ? `${g.sa}:${g.sb}` : null });
@@ -253,6 +259,10 @@ export async function runSync5(db, sheet, { dry = false, today = new Date().toIS
     if (!same(now, want)) {
       if (!untouched) note("conflicte", { tip: "meci", nr: g.nr, aplicatie: `${teamName(now.a)} ${now.sa ?? "–"}:${now.sb ?? "–"} ${teamName(now.b)} · ${now.data} ${now.ora} · ${now.st}`, tabel: `${g.a} ${want.sa ?? "–"}:${want.sb ?? "–"} ${g.b} · ${want.data} ${want.ora} · ${want.st}` });
       else if (isLocked(now.data) || isLocked(want.data)) note("blocate", { nr: g.nr, data: now.data, motiv: "meciul diferă în tabel" });
+      else if (prudent && now.sa != null && (now.a !== a || now.b !== b)) {
+        note("oprite", `#${g.nr} are deja scor, iar tabelul schimbă echipele: ${teamName(now.a)} – ${teamName(now.b)} → ${g.a} – ${g.b}`);
+        g.oprit = true; continue;
+      }
       else {
         Object.assign(patch, { data: want.data, ora: want.ora || null, echipa_a_id: a, echipa_b_id: b, scor_a: want.sa, scor_b: want.sb, prelungiri: want.ot, status: want.st, scor_detalii: scored ? g.detalii : null });
         note("schimbari", { nr: g.nr, inainte: `${teamName(now.a)} ${now.sa ?? "–"}:${now.sb ?? "–"} ${teamName(now.b)} · ${now.st}`, dupa: `${g.a} ${want.sa ?? "–"}:${want.sb ?? "–"} ${g.b} · ${want.st}` });
@@ -260,15 +270,27 @@ export async function runSync5(db, sheet, { dry = false, today = new Date().toIS
     } else if (scored && JSON.stringify(m.scor_detalii ?? null) !== JSON.stringify(g.detalii) && untouched && !isLocked(now.data)) patch.scor_detalii = g.detalii;
     if (untouched && !isLocked(now.data) && (!baza || !same({ ...baza, st: baza.st ?? now.st }, want))) { patch.sync_baza = { ...want, lot: baza?.lot ?? {} }; patch.tabel_actualizat_la = stamp; }
     const teamsChange = "echipa_a_id" in patch && (patch.echipa_a_id !== now.a || patch.echipa_b_id !== now.b);
-    if (teamsChange) raport.rezumat.echipe_schimbate++;
     if ("scor_a" in patch && now.sa != null && patch.scor_a == null) raport.rezumat.scoruri_sterse++;
-    if (teamsChange) patch.sync_baza = { ...(patch.sync_baza ?? baza ?? want), lot: {} };
+    const leaving = teamsChange ? [now.a, now.b].filter(id => id !== patch.echipa_a_id && id !== patch.echipa_b_id) : [];
+    if (leaving.length) patch.sync_baza = { ...(patch.sync_baza ?? baza ?? want), lot: Object.fromEntries(Object.entries(baza?.lot ?? {}).filter(([id]) => !leaving.includes(id))) };
     if (Object.keys(patch).length && !isLocked(now.data)) {
       if (!dry) {
-        // save the game first; its old line-ups go only once the save worked (a failed save keeps them)
+        // The line-up of a team that leaves the game goes first: saving the game recalculates the pay of every line in it,
+        // and the database refuses a line whose team is not playing. If the game then fails to save, the line-up is put back.
+        let removed = [];
+        if (leaving.length) {
+          const old = await db.from("meci_jucatori").select("meci_id,echipa_id,participant_id,rol,a_intrat,nr_tricou").eq("meci_id", m.id).in("echipa_id", leaving);
+          if (old.error) { note("erori", `#${g.nr} loturi: ${old.error.message}`); continue; }
+          removed = old.data ?? [];
+          const del = await db.from("meci_jucatori").delete().eq("meci_id", m.id).in("echipa_id", leaving);
+          if (del.error) { note("erori", `#${g.nr} loturi: ${del.error.message}`); continue; }
+        }
         const { data: up, error } = await db.from("meciuri").update(patch).eq("id", m.id).select("*").single();
-        if (error) { note("erori", `#${g.nr}: ${error.message}`); continue; }
-        if (teamsChange) { const del = await db.from("meci_jucatori").delete().eq("meci_id", m.id); if (del.error) note("erori", `#${g.nr} loturi: ${del.error.message}`); }
+        if (error) {
+          note("erori", `#${g.nr}: ${error.message}`);
+          if (removed.length) { const back = await db.from("meci_jucatori").insert(removed); if (back.error) note("erori", `#${g.nr} loturi: ${back.error.message}`); }
+          continue;
+        }
         Object.assign(m, up);
       } else Object.assign(m, patch);
       if ("scor_a" in patch || "status" in patch || "data" in patch) stats.actualizate++;
@@ -283,9 +305,11 @@ export async function runSync5(db, sheet, { dry = false, today = new Date().toIS
     for (const x of await selectAll(() => db.from("meci_jucatori").select("meci_id,echipa_id,participant_id,rol,a_intrat").in("meci_id", chunk).order("meci_id"))) roster.set(x.meci_id, [...(roster.get(x.meci_id) ?? []), x]);
     for (const x of await selectAll(() => db.from("meci_arbitri").select("meci_id,arbitru_id,pozitie").in("meci_id", chunk).order("meci_id"))) refs.set(x.meci_id, [...(refs.get(x.meci_id) ?? []), x]);
   }
+  // a simulation has not removed the line-ups of the teams that leave a game: leave them out
+  for (const m of matches) if (roster.has(m.id)) roster.set(m.id, roster.get(m.id).filter(x => x.echipa_id === m.echipa_a_id || x.echipa_id === m.echipa_b_id));
   const sideKey = (list) => list.map(x => `${x.participant_id}:${x.rol}:${x.a_intrat === false ? 0 : 1}`).sort();
   for (const g of games) {
-    const m = byNr.get(g.nr); if (!m || !g.juc) continue;
+    const m = byNr.get(g.nr); if (!m || !g.juc || g.oprit) continue;
     if (String(m.id).startsWith("nou-")) continue;
     for (const [side, juc, label] of [["a", g.juc.jucA, g.juc.a], ["b", g.juc.jucB, g.juc.b]]) {
       const tid = teamId(label);
@@ -339,7 +363,9 @@ export async function runSync5(db, sheet, { dry = false, today = new Date().toIS
   }
 
   raport.echipe_noi = [...new Set(raport.echipe_noi)];
-  stats.ok = raport.erori.length === 0;
-  if (!dry) await db.from("sync_rezultate").insert({ ...stats, sursa: "tabel5", detalii: { ...raport, dryRun: dry }, eroare: stats.ok ? null : `${raport.erori.length} erori` });
+  stats.ok = raport.erori.length === 0 && raport.oprite.length === 0;
+  const eroare = [raport.erori.length ? `${raport.erori.length} erori: ${raport.erori.slice(0, 3).join("; ")}` : "",
+    raport.oprite.length ? `De confirmat cu „Sincronizează”: ${raport.oprite.slice(0, 3).join("; ")}` : ""].filter(Boolean).join(" · ") || null;
+  if (!dry) await db.from("sync_rezultate").insert({ ...stats, sursa: "tabel5", detalii: { ...raport, dryRun: dry }, eroare });
   return { ...stats, dryRun: dry, ...raport };
 }

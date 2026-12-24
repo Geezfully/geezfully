@@ -1098,6 +1098,9 @@ body.role-asistent .upload-btn{display:none !important}
   .sync-strip.err { border-color: rgba(240,82,74,.5); }
   .sync-strip-text { display: inline-flex; align-items: center; gap: 9px; font-size: 13.5px; color: var(--muted); }
   .sync-strip-text b { color: var(--text); font-weight: 600; }
+  .sync-strip-err { line-height: 1.45; }
+  .sync-strip.err .sync-strip-err b { color: var(--red); }
+  .sync-strip-err small { display: block; font-size: 12.5px; max-width: 75ch; overflow-wrap: anywhere; }
   .sync-strip-btn { display: inline-flex; align-items: center; gap: 9px; font-size: 14.5px; padding: 11px 22px; border-radius: 10px;
     box-shadow: 0 6px 22px -8px rgba(var(--accent-rgb),.8); }
   .sync-strip-btn svg { width: 17px; height: 17px; }

@@ -40,21 +40,21 @@ Deno.serve(async (req) => {
     const sheet = await res.json().catch(() => null);
     if (!sheet || sheet.error) throw new Error(`Tabel 5×5: ${sheet?.error ?? "răspuns invalid"}`);
     if (sheet.format !== "5x5") throw new Error("Tabel 5×5: linkul nu este al tabelului 5×5");
-    // The scheduled run never applies big changes on its own: it first simulates, and stops when the sheet would swap
-    // teams in existing games, remove more than 2 scores or create new teams. An admin's "Sincronizează" applies them.
-    if (viaCron && body.dryRun !== true && body.force !== true) {
-      const pre = await runSync5(db, sheet, { dry: true });
+    // The scheduled run is prudent: doubtful games wait for an admin's "Sincronizează" while the rest sync (see sync5.js).
+    // Only when many games look wrong at once, as when the sheet's columns move, does the whole run stop.
+    const prudent = viaCron && body.force !== true;
+    if (prudent && body.dryRun !== true) {
+      const pre = await runSync5(db, sheet, { dry: true, prudent });
       const why = [];
-      if (pre.rezumat.echipe_schimbate > 0) why.push(`${pre.rezumat.echipe_schimbate} meciuri și-ar schimba echipele`);
+      if (pre.oprite.length > 3) why.push(`${pre.oprite.length} meciuri sau echipe nu se potrivesc (${pre.oprite.slice(0, 2).join("; ")} …)`);
       if (pre.rezumat.scoruri_sterse > 2) why.push(`${pre.rezumat.scoruri_sterse} meciuri și-ar pierde scorul`);
-      if (pre.echipe_noi.length) why.push(`echipe noi: ${pre.echipe_noi.join(", ")}`);
       if (why.length) {
         const msg = `Sincronizarea automată s-a oprit: ${why.join("; ")}. Verificați tabelul, apoi Simulează și Sincronizează din aplicație.`;
         await db.from("sync_rezultate").insert({ complet: false, ok: false, sursa: "tabel5", eroare: msg, detalii: { ...pre, oprit: true } });
         return json({ error: msg }, 409);
       }
     }
-    return json(await runSync5(db, sheet, { dry: body.dryRun === true }));
+    return json(await runSync5(db, sheet, { dry: body.dryRun === true, prudent }));
   } catch (e) {
     const msg = e instanceof Error ? e.message : ((e as { message?: string })?.message ?? JSON.stringify(e));
     if (body.dryRun !== true) await db.from("sync_rezultate").insert({ complet: false, ok: false, sursa: "tabel5", eroare: msg, detalii: {} });
