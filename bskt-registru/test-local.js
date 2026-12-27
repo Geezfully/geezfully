@@ -9,6 +9,9 @@
   // ?test&offline: no sign-in and no live data at all — a local copy (_local/offline.json) stands in for the database
   const OFFLINE = new URLSearchParams(location.search).has('offline');
   window.LOCAL_TEST_OFFLINE = OFFLINE;
+  // &azi=2026-12-30 : the app behaves as if today were that day (periods, presets, default act month)
+  const AZI = new URLSearchParams(location.search).get('azi');
+  if(/^\d{4}-\d{2}-\d{2}$/.test(AZI||'')) window.addEventListener('DOMContentLoaded', ()=>{ window.todayISO = ()=>AZI; });
 
   const KEY = 'bskt-test-v1';
   const SEZ3 = '00000000-0000-4000-8000-000000000303', SEZ5 = '00000000-0000-4000-8000-000000000505';
@@ -413,7 +416,11 @@
       return Promise.resolve({ data:null, error:{ message:'test mode' } });
     } } });
     const storageFrom = c.storage.from.bind(c.storage);
-    c.storage.from = bucket => { const s = storageFrom(bucket); for(const m of ['upload','update','remove','move','copy']) s[m] = async()=>{ alert('Mod test local: fișierele nu se încarcă.'); return { data:null, error:{ message:'test mode' } }; }; return s; };
+    c.storage.from = bucket => { const s = storageFrom(bucket); for(const m of ['upload','update','remove','move','copy']) s[m] = async()=>{ alert('Mod test local: fișierele nu se încarcă.'); return { data:null, error:{ message:'test mode' } }; };
+      if(OFFLINE) s.download = async()=>{   // no private files offline: a placeholder instead of the signature and stamp
+        const cv = document.createElement('canvas'); cv.width = 600; cv.height = 300; const g = cv.getContext('2d'); g.strokeStyle = g.fillStyle = '#5577cc'; g.lineWidth = 4; g.strokeRect(20,20,560,260); g.font = 'bold 54px sans-serif'; g.fillText('TEST', 220, 170);
+        return { data: await new Promise(ok=>cv.toBlob(ok,'image/png')), error:null }; };
+      return s; };
   };
   window.localTestInfo = () => {
     const n = o => Object.values(o).reduce((s,x)=>s+(Array.isArray(x)?x.length:Object.keys(x).length), 0);
@@ -428,7 +435,7 @@
     let el = document.getElementById('test-banner');
     if(!el){ el = document.createElement('div'); el.id = 'test-banner'; el.className = 'test-banner'; document.body.prepend(el); }
     const n = window.localTestInfo();
-    el.innerHTML = `<span><b>MOD TEST LOCAL</b> · ${OFFLINE ? 'copie offline' : 'citește baza reală, nu scrie în ea'} · în acest browser: ${n.inserted} adăugate, ${n.changed} modificate, ${n.deleted} șterse</span>
+    el.innerHTML = `<span><b>MOD TEST LOCAL</b> · ${OFFLINE ? 'copie offline' : 'citește baza reală, nu scrie în ea'}${AZI ? ` · azi = ${AZI}` : ''} · în acest browser: ${n.inserted} adăugate, ${n.changed} modificate, ${n.deleted} șterse</span>
       <button class="btn-primary btn-sm" id="tb-import5">Importă din tabelul 5×5</button>
       <button class="btn-ghost btn-sm" onclick="localTestReset()">Resetează testul</button>`;
     el.querySelector('#tb-import5').onclick = async (ev) => {

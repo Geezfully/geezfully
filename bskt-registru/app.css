@@ -1235,3 +1235,6 @@ body.role-asistent .upload-btn{display:none !important}
 .test-banner b { color:var(--amber); }
 .test-banner .btn-sm { margin-left:auto; }
 .test-banner .btn-sm + .btn-sm { margin-left:0; }
+.pay-month-note { margin: 0 0 12px; padding: 9px 12px; border-radius: 8px; font-size: 13px; line-height: 1.4; border: 1px solid var(--border); color: var(--muted); }
+.pay-cut-note { margin: 0 0 12px; font-size: 13px; line-height: 1.45; }
+.pe-section .pay-month-note, .pe-section .pay-cut-note { margin: 10px 0 0; }

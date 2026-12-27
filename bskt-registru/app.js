@@ -431,7 +431,7 @@ ro: {
   ar2_net:(net)=>`Net (${money(net)}/turneu)`, ar2_retinere:(pct)=>`Reținere ${pct}%`, ar2_tOra:'Lei net pe turneu (fiecare arbitru)',
   ar2_hint:'Apăsați pe un arbitru pentru detaliile pe luni. Turneele se completează în Arbitraj.',
   fl_label:'Freelancer', fl_da:'Da', fl_nu:'Nu', fl_toti:'Toți', fl_doarDa:'Freelanceri', fl_doarNu:'Non-freelanceri', fl_daLung:'Da — se plătește brutul (achită singur 15%)', fl_nuLung:'Nu — se plătește netul',
-  ac_btn:'Act de prestare (PDF)', ac_scurt:'Act', ac_faraMeciuri:(n,a,b)=>`${n} nu are meciuri sau turnee arbitrate în perioada ${a} – ${b}, deci nu există un act de emis.`, ac_lunaIntreaga:'Toată luna', ac_altaPerioada:'Altă perioadă…', ac_dejaPlatit:(d)=>`până la ${d} deja plătit`, ac_de:'De la', ac_pana:'Până la', ac_descarca:'Descarcă actul', ac_lipsaDate:(x)=>`Pentru act lipsesc datele de freelancer: ${x}. Completați-le în fișa personală.`, ac_nuFreelancer:'Actul de prestare se emite doar pentru freelanceri.', ac_faraSemnatura:'Semnătura și ștampila beneficiarului nu sunt încărcate încă în aplicație.', ac_eroare:'Actul nu a putut fi generat:', ac_seGenereaza:'Se generează…',
+  ac_btn:'Act de prestare (PDF)', ac_lipsescZile:(a,b)=>`Meciurile din ${a} – ${b} se plătesc cu ianuarie, dar perioada aleasă nu le cuprinde. Generați actul oricum?`, ac_treceLuna:(a,b,c,n)=>`Perioada ${a} – ${b} amestecă două luni de plată: decembrie se încheie pe ${c}, meciurile de la ${n} intră în actul pe ianuarie. Dacă generați actul așa, aceste zile pot fi plătite de două ori. Continuați oricum?`, ac_scurt:'Act', ac_faraMeciuri:(n,a,b)=>`${n} nu are meciuri sau turnee arbitrate în perioada ${a} – ${b}, deci nu există un act de emis.`, ac_lunaIntreaga:'Toată luna', ac_altaPerioada:'Altă perioadă…', ac_dejaPlatit:(d)=>`până la ${d} deja plătit`, ac_de:'De la', ac_pana:'Până la', ac_descarca:'Descarcă actul', ac_lipsaDate:(x)=>`Pentru act lipsesc datele de freelancer: ${x}. Completați-le în fișa personală.`, ac_nuFreelancer:'Actul de prestare se emite doar pentru freelanceri.', ac_faraSemnatura:'Semnătura și ștampila beneficiarului nu sunt încărcate încă în aplicație.', ac_eroare:'Actul nu a putut fi generat:', ac_seGenereaza:'Se generează…',
   fl_nuCalc:'Nu este freelancer: compania plătește netul (impozitul se achită pe altă cale).', fl_schimba:'Schimbă statutul de freelancer',
   fl_reviewTitlu:'Verificați statutul de freelancer',
   fl_explDa:'Freelancer: compania plătește suma brută (net ÷ 0,85); persoana achită 15% și rămâne cu netul.',
@@ -765,7 +765,7 @@ ru: {
   ar2_net:(net)=>`Нетто (${money(net)}/турнир)`, ar2_retinere:(pct)=>`Удержание ${pct}%`, ar2_tOra:'Лей нетто за турнир (каждому арбитру)',
   ar2_hint:'Нажмите на арбитра, чтобы увидеть детали по месяцам. Турниры вносятся в Арбитраже.',
   fl_label:'Фрилансер', fl_da:'Да', fl_nu:'Нет', fl_toti:'Все', fl_doarDa:'Фрилансеры', fl_doarNu:'Не фрилансеры', fl_daLung:'Да — платим брутто (сам платит 15%)', fl_nuLung:'Нет — платим нетто',
-  ac_btn:'Акт оказания услуг (PDF)', ac_scurt:'Акт', ac_faraMeciuri:(n,a,b)=>`У ${n} нет матчей или отсуженных турниров за период ${a} – ${b}, поэтому акт не выдаётся.`, ac_lunaIntreaga:'Весь месяц', ac_altaPerioada:'Другой период…', ac_dejaPlatit:(d)=>`по ${d} уже оплачено`, ac_de:'С', ac_pana:'По', ac_descarca:'Скачать акт', ac_lipsaDate:(x)=>`Для акта не хватает данных фрилансера: ${x}. Заполните их в личной карточке.`, ac_nuFreelancer:'Акт оказания услуг выдаётся только фрилансерам.', ac_faraSemnatura:'Подпись и печать получателя ещё не загружены в приложение.', ac_eroare:'Не удалось создать акт:', ac_seGenereaza:'Создание…',
+  ac_btn:'Акт оказания услуг (PDF)', ac_lipsescZile:(a,b)=>`Матчи за ${a} – ${b} оплачиваются вместе с январём, но в выбранный период не входят. Всё равно создать акт?`, ac_treceLuna:(a,b,c,n)=>`Период ${a} – ${b} смешивает два месяца выплат: декабрь заканчивается ${c}, матчи с ${n} входят в акт за январь. Если создать акт так, эти дни могут быть оплачены дважды. Всё равно продолжить?`, ac_scurt:'Акт', ac_faraMeciuri:(n,a,b)=>`У ${n} нет матчей или отсуженных турниров за период ${a} – ${b}, поэтому акт не выдаётся.`, ac_lunaIntreaga:'Весь месяц', ac_altaPerioada:'Другой период…', ac_dejaPlatit:(d)=>`по ${d} уже оплачено`, ac_de:'С', ac_pana:'По', ac_descarca:'Скачать акт', ac_lipsaDate:(x)=>`Для акта не хватает данных фрилансера: ${x}. Заполните их в личной карточке.`, ac_nuFreelancer:'Акт оказания услуг выдаётся только фрилансерам.', ac_faraSemnatura:'Подпись и печать получателя ещё не загружены в приложение.', ac_eroare:'Не удалось создать акт:', ac_seGenereaza:'Создание…',
   fl_nuCalc:'Не фрилансер: компания платит нетто (налог уплачивается иначе).', fl_schimba:'Изменить статус фрилансера',
   fl_reviewTitlu:'Проверьте статус фрилансера',
   fl_explDa:'Фрилансер: компания платит брутто (нетто ÷ 0,85); человек платит 15% и получает нетто.',
@@ -856,7 +856,7 @@ Object.assign(I18N.ro, {
   mt_egal:'Un meci de baschet nu se termină la egalitate — corectați scorul.', mt_confirmDelete:(n)=>`Ștergeți meciul #${n??''} împreună cu loturile și plățile lui?`,
   pl_title:'Plăți', pl_sub:'Remunerarea echipelor — net și brut (15%). Pentru freelanceri compania plătește brutul necesar (jucătorul achită reținerea de 15% și rămâne cu netul); pentru ceilalți plătește netul. Deducerile (spălătorie, daune) se scad din suma de plată.',
    pe_btn:'Descarcă Excel', pe_btnSub:'alegi perioada și cine intră', pe_title:'Descarcă plățile în Excel', pe_perioada:'Perioada', pe_lunaTrecuta:'Luna trecută', pe_perioadaAfisata:'Perioada de pe ecran', pe_cine:'Cine intră în document', pe_toti:'Toți', pe_doarFl:'Doar freelanceri', pe_faraFl:'Doar non-freelanceri', pe_echipa:'Echipă', pe_toateEchipele:'Toate echipele', pe_jucator:'Jucător', pe_totiJucatorii:'Toți jucătorii', pe_doarDed:'Doar cei cu rețineri (spălătorie, daune, antrenamente)', pe_document:'Cum arată documentul', pe_coloaneZile:'O coloană cu suma pentru fiecare zi', pe_sortare:'Ordinea rândurilor', pe_sNume:'Alfabetic', pe_sEchipa:'Pe echipe', pe_sPlata:'Suma de plată ↓', pe_sMeciuri:'Nr. de meciuri ↓', pe_inDocument:'În document', pe_jucatori:(n)=>`${n} ${n===1?'jucător':'jucători'}`, pe_meciuri:(n)=>`${n} ${n===1?'meci':'meciuri'}`, pe_dePlata:'de plată', pe_gol:'Niciun jucător nu corespunde filtrelor — alege altă perioadă sau alt filtru.', pe_calc:'Se calculează…', pe_faraScor:(n)=>n===1?'1 meci fără scor în perioadă — nu intră la plată până nu are rezultat.':`${n} meciuri fără scor în perioadă — nu intră la plată până nu au rezultat.`, pe_descarca:'Descarcă Excel', pe_fFl:'doar freelanceri', pe_fNonFl:'doar non-freelanceri', pe_fDed:'doar cu rețineri', pl_saptCurenta:'Săptămâna curentă', pl_saptTrecuta:'Săptămâna trecută', pl_lunaCurenta:'Luna curentă',
-  pl_meciuri:'Meciuri jucate', pl_faraScor:'fără scor', pl_jucatori:'Jucători plătiți', pl_fondNet:'Fond net (MDL)', pl_brut:'Brut',
+  pl_notaLipsa:(a,b)=>`Meciurile din ${a} – ${b} se plătesc cu ianuarie, dar perioada aleasă nu le cuprinde. Folosiți „Luna curentă” sau începeți de la ${a}.`, pl_notaLuna:(l,a,b)=>`Excepție de sărbători: ${l} se plătește pentru ${a} – ${b}.`, pl_notaTrece:(c,n)=>`Perioada aleasă amestecă două luni de plată: decembrie se încheie pe ${c}, iar meciurile de la ${n} intră în ianuarie. Folosiți „Luna curentă” sau schimbați datele, ca să nu se plătească de două ori.`, pl_meciuri:'Meciuri jucate', pl_faraScor:'fără scor', pl_jucatori:'Jucători plătiți', pl_fondNet:'Fond net (MDL)', pl_brut:'Brut',
   pl_retinere:'Reținere 15%', pl_deduceri:'Deduceri', pl_deduceriSub:'spălătorie · daune · antrenamente', pl_maxim:'Plata maximă',
   pl_tabel:'Plăți pe jucător', pl_none:'Nicio înregistrare în perioada aleasă.', pl_total:'TOTAL', pl_th_nr:'Nr.', pl_totalProgramat:'TOTAL PROGRAMAT', pl_progDetaliu:(z,m)=>`${z} ${z===1?'zi':'zile'} × ${m} meciuri/zi × 4 jucători`, pl_progOk:'Toate meciurile programate sunt înregistrate.', pl_progDetaliu5:(n,l)=>`${n} ${n===1?'meci':'meciuri'} × ${l} jucători`, pl_progFaraScor:(x)=>`Meciuri trecute fără scor: ${x}.`, pl_progLoturi:(x)=>`Loturi incomplete: ${x}.`,
   sp_foaie:'Arbitri și personal', sp_titlu:'Arbitri, administratori, manageri', sp_nota:'Arbitrii introduși sunt deja în foaia Plăți. Administratorii, managerii și rândurile roșii (neintroduse încă în aplicație) NU sunt în TOTAL-ul foii Plăți. Brutul presupune că persoana e freelancer.', sp_regulaArb:(s)=>`2 arbitri la fiecare meci, câte ${s} MDL net.`, sp_tarif:'Tarif net', sp_net:'Net (MDL)', sp_brut:'Brut (MDL)', sp_neintrodus:'Neintrodus', sp_inclusPlati:'Inclus în foaia Plăți', sp_arbLipsa:(n,m)=>`${n} arbitraje fără nume din ${m*2} (${m} meciuri × 2 arbitri)`, sp_manageri:'Managerii echipelor', sp_managerLipsa:'Managerul nu e introdus', mt_meciuri5:'Meciuri', pl_progLipsa:(v,m)=>`Lipsesc ${v} victorii și ${v} înfrângeri (≈ ${m} meciuri) față de program — verificați zilele fără meciuri sau loturile incomplete.`, pl_progPeste:(v)=>`Cu ${v} victorii/înfrângeri peste program.`, pl_progFiltru:'Export filtrat — comparația cu programul e pentru toți jucătorii.',
@@ -946,7 +946,7 @@ Object.assign(I18N.ru, {
   mt_egal:'Баскетбольный матч не заканчивается вничью — исправьте счёт.', mt_confirmDelete:(n)=>`Удалить матч #${n??''} вместе с составами и выплатами?`,
   pl_title:'Выплаты', pl_sub:'Вознаграждение команд — нетто и брутто (15%). Фрилансерам компания выплачивает необходимое брутто (игрок платит 15% и остаётся с нетто); остальным — нетто. Вычеты (прачечная, ущерб) вычитаются из суммы к выплате.',
    pe_btn:'Скачать Excel', pe_btnSub:'выберите период и кого включить', pe_title:'Скачать выплаты в Excel', pe_perioada:'Период', pe_lunaTrecuta:'Прошлый месяц', pe_perioadaAfisata:'Период на экране', pe_cine:'Кто попадает в документ', pe_toti:'Все', pe_doarFl:'Только фрилансеры', pe_faraFl:'Только не фрилансеры', pe_echipa:'Команда', pe_toateEchipele:'Все команды', pe_jucator:'Игрок', pe_totiJucatorii:'Все игроки', pe_doarDed:'Только с удержаниями (прачечная, ущерб, тренировки)', pe_document:'Вид документа', pe_coloaneZile:'Отдельная колонка с суммой за каждый день', pe_sortare:'Порядок строк', pe_sNume:'По алфавиту', pe_sEchipa:'По командам', pe_sPlata:'Сумма к выплате ↓', pe_sMeciuri:'Кол-во матчей ↓', pe_inDocument:'В документе', pe_jucatori:(n)=>`игроков: ${n}`, pe_meciuri:(n)=>`матчей: ${n}`, pe_dePlata:'к выплате', pe_gol:'Нет игроков по этим фильтрам — выберите другой период или фильтр.', pe_calc:'Считаем…', pe_faraScor:(n)=>`матчей без счёта в периоде: ${n} — не оплачиваются, пока нет результата.`, pe_descarca:'Скачать Excel', pe_fFl:'только фрилансеры', pe_fNonFl:'только не фрилансеры', pe_fDed:'только с удержаниями', pl_saptCurenta:'Текущая неделя', pl_saptTrecuta:'Прошлая неделя', pl_lunaCurenta:'Текущий месяц',
-  pl_meciuri:'Сыграно матчей', pl_faraScor:'без счёта', pl_jucatori:'Игроков к выплате', pl_fondNet:'Фонд нетто (MDL)', pl_brut:'Брутто',
+  pl_notaLipsa:(a,b)=>`Матчи за ${a} – ${b} оплачиваются вместе с январём, но в выбранный период не входят. Нажмите «Текущий месяц» или начните с ${a}.`, pl_notaLuna:(l,a,b)=>`Праздничное исключение: ${l} оплачивается за ${a} – ${b}.`, pl_notaTrece:(c,n)=>`Выбранный период смешивает два месяца выплат: декабрь заканчивается ${c}, а матчи с ${n} входят в январь. Нажмите «Текущий месяц» или измените даты, чтобы не заплатить дважды.`, pl_meciuri:'Сыграно матчей', pl_faraScor:'без счёта', pl_jucatori:'Игроков к выплате', pl_fondNet:'Фонд нетто (MDL)', pl_brut:'Брутто',
   pl_retinere:'Удержание 15%', pl_deduceri:'Вычеты', pl_deduceriSub:'прачечная · ущерб · тренировки', pl_maxim:'Максимальная выплата',
   pl_tabel:'Выплаты по игрокам', pl_none:'Нет записей за выбранный период.', pl_total:'ИТОГО', pl_th_nr:'№', pl_totalProgramat:'ИТОГО ПО ПЛАНУ', pl_progDetaliu:(z,m)=>`${z} дн. × ${m} матчей/день × 4 игрока`, pl_progOk:'Все запланированные матчи записаны.', pl_progDetaliu5:(n,l)=>`Матчей: ${n} × ${l} игроков`, pl_progFaraScor:(x)=>`Прошедшие матчи без счёта: ${x}.`, pl_progLoturi:(x)=>`Неполные составы: ${x}.`,
   sp_foaie:'Судьи и персонал', sp_titlu:'Судьи, администраторы, менеджеры', sp_nota:'Внесённые судьи уже есть на листе выплат. Администраторы, менеджеры и красные строки (ещё не внесены в приложение) НЕ входят в ИТОГО листа выплат. Брутто рассчитано как для фрилансера.', sp_regulaArb:(s)=>`2 судьи на каждый матч, по ${s} MDL нетто.`, sp_tarif:'Тариф нетто', sp_net:'Нетто (MDL)', sp_brut:'Брутто (MDL)', sp_neintrodus:'Не внесено', sp_inclusPlati:'Входит в лист выплат', sp_arbLipsa:(n,m)=>`${n} судейств без имени из ${m*2} (матчей: ${m} × 2 судьи)`, sp_manageri:'Менеджеры команд', sp_managerLipsa:'Менеджер не внесён', mt_meciuri5:'Матчи', pl_progLipsa:(v,m)=>`Не хватает ${v} побед и ${v} поражений (≈ ${m} матчей) по сравнению с планом — проверьте дни без матчей или неполные составы.`, pl_progPeste:(v)=>`На ${v} побед/поражений больше плана.`, pl_progFiltru:'Экспорт с фильтром — сравнение с планом по всем игрокам.',
@@ -4132,15 +4132,37 @@ async function undoAsistentGroup(grup){
 /* ══════════════════════ PLĂȚI ══════════════════════ */
 let payState = null;
 let payLoading = false;
-// Plăți opens on the current calendar month
-function defaultPayRange(){
-  const from = todayISO().slice(0,8) + '01';
-  return { from, to:addDays(addMonths(from,1),-1) };
+// Pay months are calendar months, with a one-time exception (decided 27.12.2026): the players are paid on 30.12, before
+// New Year, so December ends on the 29th and 30–31.12 are paid with January. Only pay follows this (Plăți, Excel, acts,
+// referee tournaments); statistics and reports stay on calendar months. The entries must stay: old periods are reopened.
+const PAY_MONTH_EXCEPTIONS = {
+  '2026-12': { from:'2026-12-01', to:'2026-12-29' },
+  '2027-01': { from:'2026-12-30', to:'2027-01-31' },
+};
+function payMonth(ym){ const x = PAY_MONTH_EXCEPTIONS[ym], first = ym+'-01'; return x ? { ...x } : { from:first, to:addDays(addMonths(first,1),-1) }; }
+function payMonthOfRange(from, to){   // 'YYYY-MM' when the period is exactly one pay month
+  return [to.slice(0,7), from.slice(0,7)].find(ym=>{ const r = payMonth(ym); return r.from===from && r.to===to; }) || null;
 }
-// "Octombrie 2026" when the period is exactly one calendar month, otherwise "06.10 – 12.10.2026"
+// the last day of a specially shortened month that the period runs over, i.e. it mixes two pay months
+function payCutCrossed(from, to){
+  return Object.entries(PAY_MONTH_EXCEPTIONS).filter(([ym,r])=>r.to < addDays(addMonths(ym+'-01',1),-1)).map(([,r])=>r.to).find(cut=>from<=cut && to>cut) || null;
+}
+// the opposite slip: a calendar January, which leaves out the days moved into it
+function payDaysMissed(from){ const r = PAY_MONTH_EXCEPTIONS[from.slice(0,7)]; return r && from.slice(8)==='01' && r.from < from ? r.from : null; }
+function payMonthNote(from, to){
+  const cut = payCutCrossed(from, to);
+  if(cut) return `<div class="te-problems pay-cut-note">${t('pl_notaTrece')(ddmm(cut), ddmm(addDays(cut,1)))}</div>`;
+  const missed = payDaysMissed(from);
+  if(missed) return `<div class="te-problems pay-cut-note">${t('pl_notaLipsa')(ddmm(missed), ddmm(addDays(from,-1)))}</div>`;
+  const ym = payMonthOfRange(from, to);
+  return ym && PAY_MONTH_EXCEPTIONS[ym] ? `<div class="pay-month-note">${t('pl_notaLuna')(monthLabel(ym), fmtDate(from), fmtDate(to))}</div>` : '';
+}
+// Plăți opens on the current month. On 30–31.12.2026 that is still December: that is when it gets paid and its acts printed.
+function defaultPayRange(){ return payMonth(todayISO().slice(0,7)); }
+// "Octombrie 2026" when the period is exactly one pay month, otherwise "06.10 – 12.10.2026"
 function payPeriodLabel(from, to){
-  const m = Number(from.slice(5,7)), y = from.slice(0,4);
-  if(from.slice(8)==='01' && to === addDays(addMonths(from,1),-1)) return `${MONTH_NAMES[LANG==='ru'?'ru':'ro'][m-1]} ${y}`;
+  const ym = payMonthOfRange(from, to);
+  if(ym) return `${MONTH_NAMES[LANG==='ru'?'ru':'ro'][Number(ym.slice(5))-1]} ${ym.slice(0,4)}${PAY_MONTH_EXCEPTIONS[ym] ? ` (${ddmm(from)} – ${ddmm(to)})` : ''}`;
   return from.slice(0,4)===to.slice(0,4) ? `${ddmm(from)} – ${fmtDate(to)}` : `${fmtDate(from)} – ${fmtDate(to)}`;
 }
 async function openPlati(){
@@ -4175,7 +4197,7 @@ function payPreset(kind){
   const today = todayISO();
   if(kind==='week'){ const f = weekStart(today); return setPayRange(f, addDays(f,6)); }
   if(kind==='lastWeek'){ const f = addDays(weekStart(today),-7); return setPayRange(f, addDays(f,6)); }
-  if(kind==='month'){ const f = today.slice(0,8)+'01'; return setPayRange(f, addDays(addMonths(f,1),-1)); }
+  if(kind==='month'){ const r = defaultPayRange(); return setPayRange(r.from, r.to); }
 }
 // deductions charged to the player in the same period: laundry, damages, paid trainings
 function deductionsFor(participantId, from, to){
@@ -4550,6 +4572,7 @@ function renderPlatiBody(){
   const tabBtn = (id, label, count)=>`<button type="button" class="pay-tab ${payView.tab===id?'active':''}" onclick="setPayTab('${id}')">${label}${count!=null?`<span class="pay-tab-count">${count}</span>`:''}</button>`;
   const missingRoster = payLoading ? [] : scoredWithoutRoster(matches);
   return `
+  ${payMonthNote(payState.from, payState.to)}
   ${noRosterBanner(missingRoster)}
   <div class="pay-summary">
     <div class="pay-sum-main">
@@ -4739,13 +4762,13 @@ function actData(participantId, from = payState.from, to = payState.to){
   const ref = refereePayRows(from, to).find(x=>key(x.arbitru)===key(`${p.nume} ${p.prenume}`));   // the same figures as the Excel line
   if(!r && !ref) return null;
   const fl = isPlayer ? isFreelancer(participantId) : p.freelancer!==false;
-  const items = r?.items || [];
+  const items = (r?.items || []).filter(it=>it.won!==null);   // cancelled and unplayed games are not services provided
   const pay = x => fl ? (x.sumaBruta||0) : (x.sumaNet||0);   // what the company pays per game (gross for freelancers, net otherwise)
   const roleKey = x => x.rol==='căpitan' ? 'căpitan' : 'jucător';
   const roles = new Set(items.map(it=>roleKey(it.r)));
   // match rows: role × win/loss × gross rate (the rate changes over time, e.g. 06.10.2026)
   const groups = new Map();
-  items.filter(it=>it.won!==null).forEach(it=>{
+  items.forEach(it=>{
     const rate = Math.round(pay(it.r)*100)/100;
     const k = `${roleKey(it.r)}|${it.won?1:0}|${rate}`;
     const g = groups.get(k) || { rol:roleKey(it.r), won:it.won, rate, n:0, sum:0, from:it.m.data, to:it.m.data };
@@ -4760,9 +4783,13 @@ function actData(participantId, from = payState.from, to = payState.to){
     rate: g.rate, vol: g.n, fee: Math.round(g.sum*100)/100 }));
   if(!rows.length) rows.push({ label:'Meciuri câștigate', rate:0, vol:0, fee:0 }, { label:'Meciuri pierdute', rate:0, vol:0, fee:0 });
   // refereeing in the period (Arbitraj tab)
-  const refRate = Math.round((fl ? refereeGross(TARIF_ARBITRI.turneu) : TARIF_ARBITRI.turneu)*100)/100;
-  const refTurnee = ref ? Math.round(ref.turnee*100)/100 : 0;
-  rows.push({ label:'Arbitraj turnee', rate:refRate, vol:refTurnee, fee: ref ? Math.round(ref.brut*100)/100 : 0 });
+  const refRate = net => Math.round((fl ? refereeGross(net) : net)*100)/100;
+  const refTurnee = ref ? Math.round(ref.turnee*100)/100 : 0, refMeciuri = ref?.meciuriArb || 0;
+  const refFee = meci => Math.round((ref?.items||[]).filter(i=>!!i.meci===meci).reduce((s,i)=>s+i.brut,0)*100)/100;
+  // 3×3 is refereed per tournament, 5×5 per game: each has its own line and rate
+  const only5 = sezonDeData(from)?.format==='5x5' && !refTurnee;
+  if(!only5) rows.push({ label:'Arbitraj turnee', rate:refRate(TARIF_ARBITRI.turneu), vol:refTurnee, fee:refFee(false) });
+  if(only5 || refMeciuri) rows.push({ label:'Arbitraj meciuri', rate:refRate(TARIF_ARBITRI.meci||0), vol:refMeciuri, fee:refFee(true) });
   const ded = r?.ded || (isPlayer ? deductionsFor(participantId, from, to) : { spal:0, daune:0, antr:0, total:0 });
   const deductions = [[t('nav_spalatorie'), ded.spal], [t('nav_daune'), ded.daune], [t('nav_antrenamente'), ded.antr]].filter(([,v])=>v>0).map(([label,v])=>({ label, value:v }));
   const total = Math.round((rows.reduce((s,x)=>s+x.fee,0) - deductions.reduce((s,x)=>s+x.value,0))*100)/100;
@@ -4770,7 +4797,7 @@ function actData(participantId, from = payState.from, to = payState.to){
   const lastDay = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
   const fullMonth = fd===1 && fy===ty && fm===tm && td===lastDay;
   const periodLabel = fullMonth ? `${ACT_MONTHS[fm-1]} ${fy}` : `${fmtDate(from)} – ${fmtDate(to)}`;
-  const roleLabel = [roles.has('căpitan')?'Căpitan':null, roles.has('jucător')?'Jucător':null, refTurnee>0 || !isPlayer ? 'Arbitru' : null].filter(Boolean).join(' / ') || 'Jucător';
+  const roleLabel = [roles.has('căpitan')?'Căpitan':null, roles.has('jucător')?'Jucător':null, refTurnee>0 || refMeciuri>0 || !isPlayer ? 'Arbitru' : null].filter(Boolean).join(' / ') || 'Jucător';
   const next = addDays(to, 1);
   const contractDate = p.dataContract ? (([y,m,d])=>`${String(d).padStart(2,'0')} ${ACT_MONTHS_SHORT[m-1]} ${y}`)(p.dataContract.split('-').map(Number)) : '—';
   return { p, rows, deductions, total, tax: Math.round(total*ACT_TAX_RATE*100)/100, periodLabel, roleLabel, contractDate,
@@ -4786,6 +4813,10 @@ async function downloadActPrestare(participantId, btn, from = payState?.from, to
     if(!window.jspdf?.jsPDF) throw new Error(t('re_noPdf'));
     if(!from || !to) ({ from, to } = actDefaultPeriod());
     if(!exact) ({ from, to } = actTrimPaid(from, to));
+    const cut = payCutCrossed(from, to);
+    if(cut && !confirm(t('ac_treceLuna')(fmtDate(from), fmtDate(to), ddmm(cut), ddmm(addDays(cut,1))))) return;
+    const missed = !cut && payDaysMissed(from);
+    if(missed && !confirm(t('ac_lipsescZile')(ddmm(missed), ddmm(addDays(from,-1))))) return;
     const [, sig] = await Promise.all([actLoadFonts(), actLoadSignature(), loadRosters(from, to)]);
     const a = actData(participantId, from, to);
     if(!a){ alert(t('ac_faraMeciuri')(`${p.nume} ${p.prenume}`, fmtDate(from), fmtDate(to))); return; }
@@ -4802,15 +4833,15 @@ function actButton(participantId, where){
   const onclick = where==='plati' ? `downloadActPrestare('${participantId}', this)` : `openActDialog('${participantId}')`;
   return `<button type="button" class="act-mini-btn" title="${esc(t('ac_btn'))}" onclick="event.stopPropagation(); ${onclick}">⤓ ${t('ac_scurt')}</button>`;
 }
-// Acts are monthly (1st – last day). One exception: everything up to 15.10.2026 was already paid outside the acts,
+// Acts are monthly (the pay month, see payMonth). One more exception: everything up to 15.10.2026 was already paid outside the acts,
 // so October 2026 is acted from the 16th. Any act period that starts on or before that day is trimmed to start after it.
 const ACT_PAID_UNTIL = '2026-10-15';
 function actTrimPaid(from, to){
   return from <= ACT_PAID_UNTIL && to > ACT_PAID_UNTIL ? { from: addDays(ACT_PAID_UNTIL, 1), to } : { from, to };
 }
 function actMonthPeriod(y, m){
-  const iso = (yy,mm,dd)=>`${yy}-${String(mm).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;
-  return actTrimPaid(iso(y,m,1), iso(y,m,new Date(Date.UTC(y, m, 0)).getUTCDate()));
+  const r = payMonth(`${y}-${String(m).padStart(2,'0')}`);   // December 2026 / January 2027: see PAY_MONTH_EXCEPTIONS
+  return actTrimPaid(r.from, r.to);
 }
 // the month being acted: the current one, or the previous one during the first 10 days of a month
 function actDefaultPeriod(){
@@ -4825,6 +4856,7 @@ function openActDialog(participantId){
   const [y,m] = todayISO().split('-').map(Number);
   const py = m===1 ? y-1 : y, pm = m===1 ? 12 : m-1;
   const monthOpt = (yy, mm) => { const r = actMonthPeriod(yy, mm), full = r.from.endsWith('-01');
+    if(PAY_MONTH_EXCEPTIONS[`${yy}-${String(mm).padStart(2,'0')}`]) return { ...r, label:`${ACT_MONTHS[mm-1]} ${yy} (${ddmm(r.from)} – ${ddmm(r.to)})` };
     return { ...r, label: full ? `${ACT_MONTHS[mm-1]} ${yy}` : `${r.from.slice(8)}–${r.to.slice(8)} ${ACT_MONTHS[mm-1]} ${yy} (${t('ac_dejaPlatit')(ddmm(ACT_PAID_UNTIL))})` }; };
   const opts = [monthOpt(y, m), monthOpt(py, pm)];
   const def = actDefaultPeriod();
@@ -5044,9 +5076,9 @@ function payExportSet(key, value){
   renderPlatiExport();
 }
 function payExportPreset(kind){
-  const today = todayISO(), month = today.slice(0,8)+'01';
-  const r = kind==='month' ? [month, addDays(addMonths(month,1),-1)]
-          : kind==='lastMonth' ? [addMonths(month,-1), addDays(month,-1)]
+  const today = todayISO(), month = payMonth(today.slice(0,7)), last = payMonth(addMonths(today.slice(0,8)+'01',-1).slice(0,7));
+  const r = kind==='month' ? [month.from, month.to]
+          : kind==='lastMonth' ? [last.from, last.to]
           : kind==='week' ? [weekStart(today), addDays(weekStart(today),6)]
           : kind==='lastWeek' ? [addDays(weekStart(today),-7), addDays(weekStart(today),-1)]
           : [payState.from, payState.to];
@@ -5054,8 +5086,8 @@ function payExportPreset(kind){
   payExportLoad();
 }
 function payExportPresetActive(kind){
-  const today = todayISO(), month = today.slice(0,8)+'01', o = payExport;
-  const r = { month:[month, addDays(addMonths(month,1),-1)], lastMonth:[addMonths(month,-1), addDays(month,-1)],
+  const today = todayISO(), month = payMonth(today.slice(0,7)), last = payMonth(addMonths(today.slice(0,8)+'01',-1).slice(0,7)), o = payExport;
+  const r = { month:[month.from, month.to], lastMonth:[last.from, last.to],
               week:[weekStart(today), addDays(weekStart(today),6)], lastWeek:[addDays(weekStart(today),-7), addDays(weekStart(today),-1)] }[kind];
   return r && r[0]===o.from && r[1]===o.to;
 }
@@ -5077,6 +5109,7 @@ function renderPlatiExport(){
         <label class="field"><span>${t('re_de_la')}</span><input type="date" value="${o.from}" onchange="payExportSet('from', this.value)"></label>
         <label class="field"><span>${t('re_pana_la')}</span><input type="date" value="${o.to}" onchange="payExportSet('to', this.value)"></label>
       </div>
+      ${payMonthNote(o.from, o.to)}
     </div>
     <div class="pe-section">
       <div class="pe-label">${t('pe_cine')}</div>
@@ -6547,12 +6580,12 @@ function turneeText(n){ return `${(Math.round(n*100)/100).toLocaleString('ro-RO'
 function refereeName(id){ const a = arbitru(id); return a ? `${a.nume} ${a.prenume}` : ''; }
 function refereeMonths(){ return Array.from({length:12},(_,k)=>addMonths(`${todayISO().slice(0,7)}-01`,-k).slice(0,7)); }
 function mapArbitrajTurnee(r){ return { id:r.id, arbitruId:r.arbitru_id, luna:r.luna, turnee:Number(r.turnee) }; }
-// One row per referee for the period: tournaments × the rate. A month counts in the period that holds its last day,
+// One row per referee for the period: tournaments × the rate. A month counts in the period that holds its last pay day,
 // so 16–31.10 pays all of October, while a period that stops mid-month pays none of that month yet.
 function refereePayRows(from, to){
   const byRef = new Map();
   DB.arbitrajTurnee.slice().sort((a,b)=>a.luna.localeCompare(b.luna)).forEach(x=>{
-    const day = addDays(addMonths(`${x.luna}-01`,1),-1), name = refereeName(x.arbitruId);
+    const day = payMonth(x.luna).to, name = refereeName(x.arbitruId);
     if(day<from || day>to || !name) return;
     const fl = refereeFreelancer(name);
     const net = Math.round(x.turnee*TARIF_ARBITRI.turneu*100)/100, brut = fl ? refereeGross(net) : net;
