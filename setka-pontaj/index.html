@@ -121,6 +121,7 @@
   .month-label{
     width:112px; min-width:112px; flex:0 0 112px; text-align:center; text-transform:capitalize; font-size:13px; font-weight:700;
   }
+  .month-label small{ display:block; margin-top:1px; color:var(--muted); font-size:11px; font-weight:500; }
   .user-chip{ width:215px; flex:0 0 215px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; color:var(--muted); }
   #logoutBtn{ width:84px; flex:0 0 84px; }
   #langToggle{ width:104px; flex:0 0 104px; }
@@ -1850,7 +1851,7 @@
   function i18nRerenderVisible(){
     i18nRecomputeVocabulary();
     if (typeof currentPeriod !== 'undefined') {
-      document.getElementById('monthLabel').textContent = MONTH_NAMES[currentPeriod.getMonth()] + ' ' + currentPeriod.getFullYear();
+      renderMonthLabel(currentPeriod);
     }
     renderRows();
     if (typeof listModal !== 'undefined' && listModal.classList.contains('show')) renderRefList();
@@ -1976,14 +1977,19 @@
 
   function firstOfMonth(d){ return new Date(d.getFullYear(), d.getMonth(), 1); }
   // Mirrors the SQL business_period(). The accounting month is the calendar
-  // month, with ONE exception: the contabil is away from late August until
-  // mid-September 2026 and everyone must be paid first, so August 2026 closes
-  // on the 27th and 28 Aug - 30 Sep all bill as September. Both copies must
-  // agree on which period is "current", otherwise the app writes to a
-  // different month than the nightly job closes. Expires on its own.
+  // month, with TWO one-time exceptions:
+  // - the contabil is away from late August until mid-September 2026 and
+  //   everyone must be paid first, so August 2026 closes on the 27th and
+  //   28 Aug - 30 Sep all bill as September;
+  // - the players are paid on 30 Dec 2026, before New Year, so December 2026
+  //   closes on the 29th and 30 Dec - 31 Jan all bill as January 2027.
+  // Both copies must agree on which period is "current", otherwise the app
+  // writes to a different month than the nightly job closes. Each exception
+  // expires on its own, but must stay here: old periods get reopened.
   function businessPeriod(d){
     const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
     if (day >= new Date(2026, 7, 28) && day <= new Date(2026, 8, 30)) return new Date(2026, 8, 1);
+    if (day >= new Date(2026, 11, 30) && day <= new Date(2027, 0, 31)) return new Date(2027, 0, 1);
     return firstOfMonth(d);
   }
   function isCurrentMonth(d){
@@ -1992,10 +1998,9 @@
   }
   // The day a period closes = the first day of the period that follows it.
   // Derived from businessPeriod() rather than hardcoded a second time, so the
-  // 2026 exception (August closing on the 27th) is honoured automatically and
-  // nothing needs editing when it expires: for August 2026 this returns
-  // 28 Aug, for September 2026 it returns 1 Oct, otherwise the 1st of the
-  // next calendar month.
+  // exceptions are honoured automatically and nothing needs editing when they
+  // expire: for August 2026 this returns 28 Aug, for December 2026 it returns
+  // 30 Dec, otherwise the 1st of the next calendar month.
   function nextPeriodStart(period){
     const key = periodKey(period);
     const cursor = new Date(period.getFullYear(), period.getMonth(), 1);
@@ -2009,6 +2014,41 @@
   }
   function fmtActDate(d){
     return String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + d.getFullYear();
+  }
+  // December 2026 and January 2027 are not calendar months, so everything that
+  // names them also states their days. August and September 2026 are left out on
+  // purpose: their acts were issued with the plain month name and a reprint must
+  // match them.
+  const PERIODS_WITH_EXACT_DAYS = ['2026-12-01', '2027-01-01'];
+  function exactPeriodDays(period){
+    if (!PERIODS_WITH_EXACT_DAYS.includes(periodKey(period))) return null;
+    const dayBefore = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
+    let from = firstOfMonth(period);
+    while (periodKey(businessPeriod(dayBefore(from))) === periodKey(period)) from = dayBefore(from);
+    return { from, to: dayBefore(nextPeriodStart(period)) };
+  }
+  function shortPeriodDays(period){
+    const days = exactPeriodDays(period);
+    return days ? `${fmtActDate(days.from).slice(0, 5)} – ${fmtActDate(days.to).slice(0, 5)}` : '';
+  }
+  // "decembrie 2026 (01.12 – 29.12)"; plain "noiembrie 2026" for a normal month.
+  function periodTitle(period, monthNames){
+    const days = shortPeriodDays(period);
+    return `${monthNames[period.getMonth()]} ${period.getFullYear()}${days ? ` (${days})` : ''}`;
+  }
+  // The period box of the act: the exact dates, or the month name as always.
+  function actPeriodText(period){
+    const days = exactPeriodDays(period);
+    return days ? `${fmtActDate(days.from)} – ${fmtActDate(days.to)}` : periodTitle(period, MONTH_NAMES_RO);
+  }
+  function renderMonthLabel(period){
+    const label = document.getElementById('monthLabel');
+    label.textContent = `${MONTH_NAMES[period.getMonth()]} ${period.getFullYear()}`;
+    const days = shortPeriodDays(period);
+    if (!days) return;
+    const small = document.createElement('small');
+    small.textContent = days;
+    label.append(small);
   }
   // Act number is "<month of the period>/<contract number>", e.g. 8/79-7 for
   // an August sheet. Without a contract number there is nothing to build it
@@ -2124,8 +2164,7 @@
   async function loadPeriod(){
     const loadId = ++periodLoadId;
     const requestedPeriod = new Date(currentPeriod);
-    document.getElementById('monthLabel').textContent =
-      MONTH_NAMES[requestedPeriod.getMonth()] + ' ' + requestedPeriod.getFullYear();
+    renderMonthLabel(requestedPeriod);
     document.getElementById('nextMonth').disabled = isCurrentMonth(requestedPeriod);
     const [{ data }, { data: bonuses }, { data: lockRow }] = await Promise.all([
       db.from('monthly_entries').select('*').eq('period', periodKey(requestedPeriod)),
@@ -2161,8 +2200,8 @@
       periodLocked = false;
     } else {
       if (!confirm(currentLang === 'ru'
-        ? `Заблокировать ${MONTH_NAMES[currentPeriod.getMonth()]} ${currentPeriod.getFullYear()}? Данные этого месяца нельзя будет редактировать, пока вы его не разблокируете.`
-        : `Blochezi ${MONTH_NAMES[currentPeriod.getMonth()]} ${currentPeriod.getFullYear()}? Datele acestei luni nu vor mai putea fi editate până o deblochezi.`)) { btn.disabled = false; return; }
+        ? `Заблокировать ${periodTitle(currentPeriod, MONTH_NAMES)}? Данные этого месяца нельзя будет редактировать, пока вы его не разблокируете.`
+        : `Blochezi ${periodTitle(currentPeriod, MONTH_NAMES)}? Datele acestei luni nu vor mai putea fi editate până o deblochezi.`)) { btn.disabled = false; return; }
       const { error } = await db.from('locked_periods').insert({ period: key, locked_by: session.user.id });
       if (error) { alert(t('Nu s-a putut bloca luna: ') + error.message); btn.disabled = false; return; }
       periodLocked = true;
@@ -2190,7 +2229,7 @@
     exportConfirmModal.classList.remove('show');
   }
   document.getElementById('exportMonthBtn').addEventListener('click', () => {
-    document.getElementById('exportConfirmPeriod').textContent = `${MONTH_NAMES[currentPeriod.getMonth()]} ${currentPeriod.getFullYear()}`;
+    document.getElementById('exportConfirmPeriod').textContent = periodTitle(currentPeriod, MONTH_NAMES);
     exportConfirmModal.classList.add('show');
     document.getElementById('confirmExportMonth').focus();
   });
@@ -2417,7 +2456,7 @@
   }
   function openTransportModal(){
     const rows = transportRows();
-    document.getElementById('transportPeriodLabel').textContent = `${MONTH_NAMES[currentPeriod.getMonth()]} ${currentPeriod.getFullYear()}`;
+    document.getElementById('transportPeriodLabel').textContent = periodTitle(currentPeriod, MONTH_NAMES);
     const body = document.getElementById('transportRowsBody');
     body.innerHTML = '';
     let grandTotal = 0;
@@ -2499,7 +2538,7 @@
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(8);
         pdf.setTextColor(90, 97, 105);
-        pdf.text(`${safeText(MONTH_NAMES_RO[currentPeriod.getMonth()])} ${currentPeriod.getFullYear()}`, pageWidth - margin, margin + 5, { align:'right' });
+        pdf.text(safeText(periodTitle(currentPeriod, MONTH_NAMES_RO)), pageWidth - margin, margin + 5, { align:'right' });
         pdf.setFontSize(7.5);
         pdf.text('Separat de onorariu — doar pentru evidenta interna.', margin, margin + 10.5);
         y = margin + 15;
@@ -3676,7 +3715,7 @@
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(8);
         pdf.setTextColor(90, 97, 105);
-        pdf.text(`${safeText(MONTH_NAMES_RO[currentPeriod.getMonth()])} ${currentPeriod.getFullYear()}  ·  Pagina ${pageNumber}`, pageWidth - margin, margin + 5, { align:'right' });
+        pdf.text(`${safeText(periodTitle(currentPeriod, MONTH_NAMES_RO))}  ·  Pagina ${pageNumber}`, pageWidth - margin, margin + 5, { align:'right' });
         const y = margin + titleHeight;
         drawCell(margin, y, firstColumnWidth, headerRowHeight * 2, [235, 238, 241]);
         pdf.setFont('helvetica', 'bold');
@@ -4249,7 +4288,6 @@
     }).join('');
     const netTotal = total - alteCompensari;
     const tax = netTotal * ACT_TAX_RATE;
-    const monthLabel = `${MONTH_NAMES_RO[currentPeriod.getMonth()]} ${currentPeriod.getFullYear()}`;
     const actNr = actNumberFor(currentPeriod, snap.contract_number);
     const actDate = fmtActDate(nextPeriodStart(currentPeriod));
     const taxPercent = fmtMoney(ACT_TAX_RATE * 100);
@@ -4283,7 +4321,7 @@
         <div class="act-section-body">
           <p class="act-period-text">Prestatorul a prestat servicii sportive în cadrul turneelor organizate de Beneficiar în perioada:</p>
           <div class="act-period-grid">
-            <div class="act-value-box act-doc-value">${escapeHtml(monthLabel)}</div>
+            <div class="act-value-box act-doc-value">${escapeHtml(actPeriodText(currentPeriod))}</div>
             <div class="act-value-box act-doc-value">${escapeHtml(category||'—')}</div>
           </div>
         </div>
@@ -4826,7 +4864,7 @@
     const category = detailEntry.category || ref.category;
     const snapName = `${detailEntry.last_name || ref.last_name} ${detailEntry.first_name || ref.first_name}`;
     const btn = document.getElementById('downloadDetailBtn');
-    const monthLabel = `${MONTH_NAMES_RO[currentPeriod.getMonth()]} ${currentPeriod.getFullYear()}`;
+    const monthLabel = periodTitle(currentPeriod, MONTH_NAMES_RO);
     const region = document.getElementById('dRegion').value.trim() || '—';
     const km = Number(document.getElementById('dKm').value) || 0;
     const transportTotal = Number(document.getElementById('dTransportTotal').value) || 0;
