@@ -468,7 +468,7 @@
   .bonus-row:last-child{ border-bottom:0; }
   .bonus-row label{ font-size:12.5px; color:var(--muted); }
   #downloadDetailBtn{ display:inline-flex; align-items:center; gap:6px; }
-  #downloadDetailBtn svg{ width:14px; height:14px; }
+  #downloadDetailBtn svg, #downloadTransportBtn svg, #downloadTransportPdfBtn svg{ width:14px; height:14px; flex:0 0 14px; }
   .detail-pdf-report{
     position:fixed; left:-10000px; top:0; width:760px; padding:34px 38px;
     background:#fff; color:#1b1f24; font-family:'DM Sans',Arial,sans-serif;
@@ -624,19 +624,32 @@
     .topbar-actions{ order:2; flex:1 0 100%; justify-content:center; }
   }
 
+  @media (max-width:1000px) and (min-width:761px){
+    .topbar-actions{ flex-wrap:wrap; }
+    .user-chip, #logoutBtn{ width:auto; flex:0 1 auto; }
+  }
+  @media (max-height:500px){
+    header.topbar{ position:static; }
+  }
+
   @media (max-width:760px){
     .form-grid{ grid-template-columns:1fr; }
     .ref-profile-layout{ grid-template-columns:1fr; }
     .ref-player-card{ max-width:360px; margin:0 auto 8px; }
     .ref-player-avatar{ width:140px; height:140px; }
     .recon-grid{ grid-template-columns:1fr 1fr; }
-    header.topbar{ padding:10px 14px; row-gap:8px; }
-    .brand{ margin-right:auto; order:1; flex-basis:100%; }
-    .topbar-actions{ order:2; flex-basis:100%; }
-    #manageRefereesBtn, #openStudioTableBtn, #openArchiveBtn, #openStatsOverviewBtn, #openSetkaSyncBtn, #openCategoryReclassBtn, #transportPreviewBtn, #langToggle{ flex:1 1 auto; }
-    #logoutBtn{ order:2; flex:1 1 auto; }
-    .month-nav{ order:3; flex-basis:100%; justify-content:center; }
-    .user-chip{ order:4; flex-basis:100%; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    /* Three rows: name + account, month, buttons. Not sticky — it would cover a third of a phone. */
+    header.topbar{ padding:10px 12px; gap:10px 8px; flex-wrap:wrap; position:static; }
+    .brand{ order:1; margin-right:0; }
+    .brand small{ display:none; }
+    .user-chip{ order:1; width:auto; flex:1 1 0; min-width:0; text-align:right; }
+    #logoutBtn{ order:1; width:auto; flex:0 0 auto; }
+    .month-nav{ order:2; flex:1 0 100%; gap:8px; flex-wrap:wrap; justify-content:center; }
+    .month-nav button{ width:40px; height:40px; font-size:18px; flex:0 0 40px; }
+    .month-nav .lock-month-btn{ width:auto; min-width:0; min-height:40px; flex:1 1 130px; margin-left:0; font-size:12.5px; line-height:1.2; white-space:normal; }
+    .month-label{ flex:0 0 112px; }
+    .topbar-actions{ order:3; flex:1 0 100%; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+    .topbar-actions .btn-sm, #langToggle{ width:auto; min-width:0; min-height:40px; padding:4px; font-size:11.5px; line-height:1.2; white-space:normal; text-align:center; }
     main{ padding:12px 12px 70px; }
     .detail-grid, .bonus-groups{ grid-template-columns:1fr; }
     .stats-kpis{ grid-template-columns:1fr 1fr; }
@@ -656,7 +669,8 @@
     .toolbar{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
     .toolbar > *{ min-width:0; width:100%; } /* selects size to their own text by default — clamp to the grid cell so the row can't force a wider viewport */
     .search-wrap{ grid-column:1/-1; max-width:none; }
-    #clearFilters, #exportMonthBtn{ grid-column:1/-1; justify-content:center; }
+    #sortControl, .toolbar > .summary-chip{ grid-column:1/-1; }
+    #clearFilters, #exportMonthBtn{ justify-content:center; }
     .summary-chip{ margin-left:0; width:100%; justify-content:space-between; flex-wrap:wrap; row-gap:4px; }
 
     /* Referee table → one card per participant, grouped fields auto-pair (day/night) via the 2-col grid.
@@ -667,7 +681,7 @@
     .table-wrap thead{ display:none; }
     .table-wrap tbody{ display:block; }
     .table-wrap tbody tr{
-      display:grid; grid-template-columns:1fr 1fr; gap:8px 10px;
+      display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px;
       background:var(--surface); border:1px solid var(--border); border-radius:12px;
       padding:14px; margin-bottom:10px;
     }
@@ -676,7 +690,9 @@
     .table-wrap tbody tr.inactive-row td:not(.name-cell):not(.actions-cell){ opacity:1; } /* the card is already dimmed as a whole */
     .table-wrap tbody td{ display:block; padding:0; border:0 !important; }
     .table-wrap tbody td.name-cell{ grid-column:1/-1; padding-bottom:10px !important; margin-bottom:2px; border-bottom:1px solid var(--line-2) !important; min-width:0; }
-    .table-wrap tbody td.num-cell{ background:var(--bg); border-radius:8px; padding:6px 8px !important; }
+    /* zi / noapte side by side, the three refereeing shifts on one line */
+    .table-wrap tbody td.num-cell{ grid-column:span 3; background:var(--bg); border-radius:8px; padding:6px 8px !important; }
+    .table-wrap tbody td.num-cell.is-third{ grid-column:span 2; }
     .table-wrap tbody td.num-cell::before{ content:attr(data-label); display:block; font-size:10px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:2px; white-space:nowrap; }
     .table-wrap tbody td.num-cell input{ width:100%; text-align:left; padding:4px 2px; font-size:16px; }
     .table-wrap tbody td.fee-cell{
@@ -684,7 +700,10 @@
       padding-top:10px !important; margin-top:2px; border-top:1px solid var(--line-2) !important;
       text-align:left; font-size:15px;
     }
-    .table-wrap tbody td.fee-cell::before{ content:'Onorariu total'; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:600; }
+    .table-wrap tbody td.fee-cell::before{ content:'Onorariu total'; }
+    .table-wrap tbody td.tax-cell{ grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; }
+    .table-wrap tbody td.tax-cell::before{ content:'Impozit 15%'; }
+    .table-wrap tbody td.fee-cell::before, .table-wrap tbody td.tax-cell::before{ font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:600; }
     .table-wrap tbody td.actions-cell{ grid-column:1/-1; padding-top:10px !important; }
     .table-wrap .row-actions{ min-width:0; }
     .table-wrap .row-action-buttons{ flex-wrap:wrap; }
@@ -697,7 +716,7 @@
       flex:1; min-height:0; max-height:none; overflow:auto;
       background:var(--bg); border:1px solid rgba(200,169,110,.28); box-shadow:none;
     }
-    #studioTableModal .table-wrap table{ display:table; min-width:1900px; }
+    #studioTableModal .table-wrap table{ display:table; min-width:1700px; }
     #studioTableModal .table-wrap thead{ display:table-header-group; }
     #studioTableModal .table-wrap tbody{ display:table-row-group; }
     #studioTableModal .table-wrap tbody tr{
@@ -709,7 +728,10 @@
       display:table-cell; padding:9px 10px !important; margin:0; border-radius:0;
       border-bottom:1px solid rgba(139,148,158,.13) !important;
     }
-    #studioTableModal .table-wrap tbody td.name-cell{ min-width:250px; }
+    /* The name column stays pinned, so keep it narrow enough to leave room for the numbers. */
+    #studioTableModal .table-wrap thead tr:first-child th:first-child,
+    #studioTableModal .table-wrap tbody td.name-cell{ width:124px; min-width:124px; max-width:124px; }
+    #studioTableModal .table-wrap tbody td.name-cell .full{ white-space:normal; font-size:13px; line-height:1.25; }
     #studioTableModal .table-wrap tbody td.num-cell::before{ display:none; }
 
     /* Modals become full-screen sheets — much easier to work in than a cramped centered dialog */
@@ -717,11 +739,18 @@
     .modal{ max-width:none !important; width:100%; min-height:100%; border-radius:0; display:flex; flex-direction:column; }
     .modal-body{ flex:1; max-height:none; }
     .modal-foot{ flex-wrap:wrap; }
-    .modal-foot .btn{ flex:1 1 100%; }
+    .modal-foot .btn{ flex:1 1 40%; }
 
     #actModal .modal-body{ padding:12px; }
     .act-doc{ padding:16px 14px 20px; }
-    .act-title{ grid-template-columns:48px 1fr 48px; gap:8px; }
+    .act-title{ grid-template-columns:1fr; }
+    .act-title-line{ display:none; }
+    .act-title-sub{ flex-wrap:wrap; gap:4px 12px; }
+    .act-services th, .act-services td{ font-size:10.5px; padding:3px 2px; overflow-wrap:anywhere; }
+    .act-services th{ font-size:9.5px; overflow-wrap:normal; white-space:normal; }
+    .act-services th:nth-child(1){ width:37%; }
+    .act-services th:nth-child(n+2){ width:21%; }
+    .act-beneficiary-mark{ width:calc(100% + 18px); }
     .act-period-grid{ grid-template-columns:1fr; gap:12px; }
     .act-contract-grid{ grid-template-columns:1fr; gap:6px; text-align:left; }
     .act-parties{ grid-template-columns:1fr; gap:16px; }
@@ -766,10 +795,6 @@
   }
 
   @media (max-width:400px){
-    .table-wrap tbody tr{ grid-template-columns:1fr; }
-    .table-wrap tbody td.num-cell{ display:flex; align-items:center; justify-content:space-between; }
-    .table-wrap tbody td.num-cell::before{ margin-bottom:0; }
-    .table-wrap tbody td.num-cell input{ width:70px; text-align:right; }
     table.archive-table tbody tr{ grid-template-columns:1fr; }
   }
   @media (max-width:760px){
@@ -806,6 +831,10 @@
   .setka-empty{ padding:30px; text-align:center; color:var(--muted); font-size:13px; }
   .setka-log-row{ display:flex; align-items:center; gap:12px; padding:10px 12px; border-bottom:1px solid var(--line-2); font-size:12.5px; }
   .setka-log-row .setka-log-when{ color:var(--muted); font-size:11.5px; white-space:nowrap; margin-left:auto; }
+  @media (max-width:760px){
+    .setka-tabs{ flex-wrap:wrap; gap:4px; }
+    .setka-tab{ flex:1 1 auto; padding:7px 8px; font-size:12px; }
+  }
   .setka-batch-group{ margin-bottom:18px; }
   .setka-batch-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
   .setka-batch-head .label{ font-size:12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
@@ -937,7 +966,7 @@
               <th colspan="2" class="grp">Meciuri</th>
               <th colspan="2" class="grp">Locul I</th>
               <th colspan="2" class="grp">Locul III</th>
-              <th colspan="2" class="grp">Arbitraj</th>
+              <th colspan="2" class="grp" id="arbitrajHead">Arbitraj</th>
               <th rowspan="2">Onorariu</th>
               <th rowspan="2">Impozit</th>
               <th rowspan="2" class="actions-head" style="min-width:260px">Acțiuni și detalii</th>
@@ -947,7 +976,7 @@
               <th>zi</th><th>noapte</th>
               <th>zi</th><th>noapte</th>
               <th>zi</th><th>noapte</th>
-              <th>zi</th><th>noapte</th>
+              <th data-arbitraj-shift="arbitraj_day">zi</th><th data-arbitraj-shift="arbitraj_evening" hidden>Evening</th><th data-arbitraj-shift="arbitraj_night">noapte</th>
             </tr>
           </thead>
           <tbody id="rowsBody"></tbody>
@@ -1306,8 +1335,9 @@
           <select class="filter-select" id="statsMetricSelect">
             <option value="tournament_day">Turneu zi</option>
             <option value="tournament_night">Turneu noapte</option>
-            <option value="arbitraj_day">Arbitraj zi</option>
-            <option value="arbitraj_night">Arbitraj noapte</option>
+            <option value="arbitraj_day">Arbitraj Day</option>
+            <option value="arbitraj_evening">Arbitraj Evening</option>
+            <option value="arbitraj_night">Arbitraj Night</option>
             <option value="matches_day">Meciuri câștigate zi</option>
             <option value="matches_night">Meciuri câștigate noapte</option>
             <option value="win_rate_day">Coeficient câștiguri zi</option>
@@ -1897,9 +1927,11 @@
     ['matches_day','matches_night'],
     ['place1_day','place1_night'],
     ['place3_day','place3_night'],
-    ['arbitraj_day','arbitraj_night'],
+    ['arbitraj_day','arbitraj_evening','arbitraj_night'],
   ];
   const ALL_KEYS = ITEM_KEYS.flat();
+  // Refereeing shifts keep their English names in both languages and on the act.
+  const ARBITRAJ_SHIFT_NAMES = { arbitraj_day:'Day', arbitraj_evening:'Evening', arbitraj_night:'Night' };
   // Compact "group · zi/noapte" labels, shown as the field caption in the mobile card layout only.
   function computeKeyLabels(){
     return currentLang === 'ru' ? {
@@ -1907,13 +1939,13 @@
       matches_day: 'Матчи · день', matches_night: 'Матчи · ночь',
       place1_day: '1 место · день', place1_night: '1 место · ночь',
       place3_day: '3 место · день', place3_night: '3 место · ночь',
-      arbitraj_day: 'Судейство · день', arbitraj_night: 'Судейство · ночь',
+      arbitraj_day: 'Судейство · день', arbitraj_evening: 'Судейство · Evening', arbitraj_night: 'Судейство · ночь',
     } : {
       tournament_day: 'Turneu · zi', tournament_night: 'Turneu · noapte',
       matches_day: 'Meciuri · zi', matches_night: 'Meciuri · noapte',
       place1_day: 'Locul I · zi', place1_night: 'Locul I · noapte',
       place3_day: 'Locul III · zi', place3_night: 'Locul III · noapte',
-      arbitraj_day: 'Arbitraj · zi', arbitraj_night: 'Arbitraj · noapte',
+      arbitraj_day: 'Arbitraj · zi', arbitraj_evening: 'Arbitraj · Evening', arbitraj_night: 'Arbitraj · noapte',
     };
   }
   let KEY_LABELS = computeKeyLabels();
@@ -1958,7 +1990,8 @@
   let referees = [];         // full roster
   let rateCategories = {};   // category -> rates
   const ACT_TAX_RATE = 0.15; // the printed act's legal tax rate is fixed — it must not drift if globalRates.tax_rate is ever reconfigured
-  let globalRates = { arbitraj_day:0, arbitraj_night:0, tax_rate:ACT_TAX_RATE };
+  let globalRates = { tax_rate:ACT_TAX_RATE };
+  let arbitrajRates = [];    // refereeing rates by start month, newest first
   let entries = {};          // referee_id -> monthly_entries row (for current period)
   let bonusesByRef = {};     // referee_id -> non-zero international bonuses for current period
   let currentPeriod = businessPeriod(new Date());
@@ -2011,6 +2044,38 @@
       }
     }
     return new Date(period.getFullYear(), period.getMonth() + 1, 1);
+  }
+  // Refereeing pay per shift, taken from the newest rate that had started by that
+  // month, so reopening an old month always shows what was paid then. Until
+  // November 2026 there were two shifts (zi/noapte); from December 2026 there are
+  // three (Day/Evening/Night), and a month has the third exactly when it has a
+  // rate for it. Mirrors the lookup in the entry_totals SQL view.
+  function arbitrajRatesFor(period){
+    const key = typeof period === 'string' ? period : periodKey(period);
+    return arbitrajRates.find(r => r.effective_from <= key) || {};
+  }
+  function hasEveningShift(period){ return Number(arbitrajRatesFor(period).arbitraj_evening || 0) > 0; }
+  function itemKeysFor(period){
+    return hasEveningShift(period) ? ALL_KEYS : ALL_KEYS.filter(key => key !== 'arbitraj_evening');
+  }
+  // [key, label] of each refereeing shift: "Arbitraj Day" now, "Arbitraj zi" before.
+  function arbitrajLabels(period, prefix){
+    return hasEveningShift(period)
+      ? Object.entries(ARBITRAJ_SHIFT_NAMES).map(([key, name]) => [key, `${prefix} ${name}`])
+      : [['arbitraj_day', `${prefix} zi`], ['arbitraj_night', `${prefix} noapte`]];
+  }
+  function itemLabel(key){
+    return ARBITRAJ_SHIFT_NAMES[key] && hasEveningShift(currentPeriod)
+      ? `${currentLang === 'ru' ? 'Суд.' : 'Arb.'} ${ARBITRAJ_SHIFT_NAMES[key]}` : KEY_LABELS[key];
+  }
+  function renderArbitrajHead(){
+    const evening = hasEveningShift(currentPeriod);
+    document.getElementById('arbitrajHead').colSpan = evening ? 3 : 2;
+    document.querySelectorAll('[data-arbitraj-shift]').forEach(th => {
+      const key = th.dataset.arbitrajShift;
+      th.hidden = key === 'arbitraj_evening' && !evening;
+      th.textContent = evening ? ARBITRAJ_SHIFT_NAMES[key] : t(key === 'arbitraj_day' ? 'zi' : 'noapte');
+    });
   }
   function fmtActDate(d){
     return String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + d.getFullYear();
@@ -2145,16 +2210,18 @@
 
   // ══ DATA LOADING ══
   async function loadStaticData(){
-    const [{ data: refs }, { data: rc }, { data: gr }] = await Promise.all([
+    const [{ data: refs }, { data: rc }, { data: gr }, { data: ar }] = await Promise.all([
       db.from('referees').select('*').order('last_name'),
       db.from('rate_categories').select('*'),
       db.from('global_rates').select('*').eq('id', 1).single(),
+      db.from('arbitraj_rates').select('*').order('effective_from', { ascending:false }),
     ]);
     referees = refs || [];
     rowAvatarCache.clear();
     rateCategories = {};
     (rc || []).forEach(r => rateCategories[r.category] = r);
     if (gr) globalRates = gr;
+    arbitrajRates = ar || [];
     renderRefList();
     // Not awaited: avatars repaint once the photo sources arrive, and the
     // table never waits on the ATTP site to render.
@@ -2280,7 +2347,7 @@
   const MONTH_EXPORT_SUM_COLUMNS = new Set([
     'Turneu zi','Turneu noapte','Meciuri zi','Meciuri noapte',
     'Locul I zi','Locul I noapte','Locul III zi','Locul III noapte',
-    'Arbitraj zi','Arbitraj noapte','Total transport (MDL)',
+    'Arbitraj zi','Arbitraj noapte','Arbitraj Day','Arbitraj Evening','Arbitraj Night','Total transport (MDL)',
     'Alte compensări (MDL)','Onorariu (MDL)','Impozit (MDL)'
   ]);
   // A negative onorariu (deductions bigger than the month's earnings) is shown
@@ -2301,12 +2368,13 @@
   // writer formats them its own way. The TOTAL row adds up the rounded values
   // actually shown per person, so it always equals the sum of the column.
   function monthExportTable(){
+    const arbitraj = arbitrajLabels(currentPeriod, 'Arbitraj');
     const headers = [
       'Luna','Nume','Prenume','Categorie','Vizibilitate','Activitate în lună',
       'Cod fiscal','IBAN','Bancă','Nr. contract','Data contract',
       'Turneu zi','Turneu noapte','Meciuri zi','Meciuri noapte',
       'Locul I zi','Locul I noapte','Locul III zi','Locul III noapte',
-      'Arbitraj zi','Arbitraj noapte','Regiune','Km','Taxi acoperit','Total transport (MDL)',
+      ...arbitraj.map(([, label]) => label),'Regiune','Km','Taxi acoperit','Total transport (MDL)',
       'Alte compensări (MDL)','Onorariu (MDL)','Impozit (%)','Impozit (MDL)',
       'Notițe','Ultima actualizare'
     ];
@@ -2323,7 +2391,7 @@
           entry.contract_number || ref.contract_number || '', localizeRomanianDate(entry.contract_date || ref.contract_date || ''),
           entry.tournament_day || 0, entry.tournament_night || 0, entry.matches_day || 0, entry.matches_night || 0,
           entry.place1_day || 0, entry.place1_night || 0, entry.place3_day || 0, entry.place3_night || 0,
-          entry.arbitraj_day || 0, entry.arbitraj_night || 0, entry.region || '', roundMoney(ref.km || 0),
+          ...arbitraj.map(([key]) => entry[key] || 0), entry.region || '', roundMoney(ref.km || 0),
           ref.taxi_covered ? 'Da' : 'Nu', roundMoney(computeTransportAuto(ref, entry)),
           roundMoney(-(entry.alte_compensari || 0)),
           roundMoney(fee), roundMoney((globalRates.tax_rate || 0) * 100), roundMoney(tax),
@@ -2614,6 +2682,7 @@
   function computeFee(referee, entry){
     if (!entry) return 0;
     const rc = rateCategories[entry.category || referee.category] || {};
+    const ar = arbitrajRatesFor(entry.period || currentPeriod);
     let total = 0;
     total += (entry.tournament_day||0)   * (rc.tournament_day||0);
     total += (entry.tournament_night||0) * (rc.tournament_night||0);
@@ -2623,8 +2692,9 @@
     total += (entry.place1_night||0)     * (rc.place1_night||0);
     total += (entry.place3_day||0)       * (rc.place3_day||0);
     total += (entry.place3_night||0)     * (rc.place3_night||0);
-    total += (entry.arbitraj_day||0)     * (globalRates.arbitraj_day||0);
-    total += (entry.arbitraj_night||0)   * (globalRates.arbitraj_night||0);
+    total += (entry.arbitraj_day||0)     * (ar.arbitraj_day||0);
+    total += (entry.arbitraj_evening||0) * (ar.arbitraj_evening||0);
+    total += (entry.arbitraj_night||0)   * (ar.arbitraj_night||0);
     return total - Number(entry.alte_compensari || 0);
   }
 
@@ -2632,7 +2702,7 @@
     return { referee_id: refereeId, period: periodKey(currentPeriod),
       tournament_day:0, tournament_night:0, matches_day:0, matches_night:0,
       place1_day:0, place1_night:0, place3_day:0, place3_night:0,
-      arbitraj_day:0, arbitraj_night:0, taxi:0, region:'', km:0,
+      arbitraj_day:0, arbitraj_evening:0, arbitraj_night:0, taxi:0, region:'', km:0,
       paid_amount:0, conform_calcul:null, transport_total:0, transport_auto_at_save:0, alte_compensari_manual:0, alte_compensari_altele:0, notes:'' };
   }
 
@@ -2703,6 +2773,7 @@
     document.getElementById('emptyState').style.display = list.length ? 'none' : 'block';
 
     rowsBody.innerHTML = '';
+    renderArbitrajHead();
     // A negative onorariu is shown on its row but counts as 0 here — it is
     // never paid back, so it doesn't reduce what has to leave the account.
     // Impozit is summed per person, rounded as it appears on each act, so the
@@ -2727,10 +2798,11 @@
         <span class="cat-badge cat-${safeClassToken(entry.category || ref.category)}">${escapeHtml(entry.category || ref.category)}</span>${ref.active === false ? ' <span class="detail-chip">Ascuns</span>' : ''}${missingProfilePreview(ref)}</div></div>`;
       tr.appendChild(nameTd);
 
-      ALL_KEYS.forEach(key => {
+      itemKeysFor(currentPeriod).forEach(key => {
         const td = document.createElement('td');
         td.className = 'num-cell';
-        td.dataset.label = KEY_LABELS[key];
+        if (ARBITRAJ_SHIFT_NAMES[key] && hasEveningShift(currentPeriod)) td.classList.add('is-third');
+        td.dataset.label = itemLabel(key);
         const input = document.createElement('input');
         input.type = 'number'; input.min = '0'; input.step = '1';
         input.value = entry[key] || 0;
@@ -3183,20 +3255,25 @@
   // ══ PARTICIPANT STATS ══
   function computeStatsActivityGroups(){
     return currentLang === 'ru' ? [
-      { key:'Турнир', day:'tournament_day', night:'tournament_night', color:'#AD8620' },
-      { key:'Матчи', day:'matches_day', night:'matches_night', color:'#2EA043' },
-      { key:'1 место', day:'place1_day', night:'place1_night', color:'#A371F7' },
-      { key:'3 место', day:'place3_day', night:'place3_night', color:'#F85149' },
-      { key:'Судейство', day:'arbitraj_day', night:'arbitraj_night', color:'#388BFD', useGlobal:true },
+      { key:'Турнир', keys:ITEM_KEYS[0], color:'#AD8620' },
+      { key:'Матчи', keys:ITEM_KEYS[1], color:'#2EA043' },
+      { key:'1 место', keys:ITEM_KEYS[2], color:'#A371F7' },
+      { key:'3 место', keys:ITEM_KEYS[3], color:'#F85149' },
+      { key:'Судейство', keys:ITEM_KEYS[4], color:'#388BFD', arbitraj:true },
     ] : [
-      { key:'Turneu', day:'tournament_day', night:'tournament_night', color:'#AD8620' },
-      { key:'Meciuri', day:'matches_day', night:'matches_night', color:'#2EA043' },
-      { key:'Locul I', day:'place1_day', night:'place1_night', color:'#A371F7' },
-      { key:'Locul III', day:'place3_day', night:'place3_night', color:'#F85149' },
-      { key:'Arbitraj', day:'arbitraj_day', night:'arbitraj_night', color:'#388BFD', useGlobal:true },
+      { key:'Turneu', keys:ITEM_KEYS[0], color:'#AD8620' },
+      { key:'Meciuri', keys:ITEM_KEYS[1], color:'#2EA043' },
+      { key:'Locul I', keys:ITEM_KEYS[2], color:'#A371F7' },
+      { key:'Locul III', keys:ITEM_KEYS[3], color:'#F85149' },
+      { key:'Arbitraj', keys:ITEM_KEYS[4], color:'#388BFD', arbitraj:true },
     ];
   }
   let STATS_ACTIVITY_GROUPS = computeStatsActivityGroups();
+  // What one month's row earned in one activity group, at that month's rates.
+  function activityFee(group, entry, category){
+    const rates = (group.arbitraj ? arbitrajRatesFor(entry.period) : rateCategories[category]) || {};
+    return group.keys.reduce((sum, key) => sum + Number(entry[key] || 0) * Number(rates[key] || 0), 0);
+  }
   async function openStats(refId, returnToOverview = false){
     statsReturnToOverview = returnToOverview;
     const ref = referees.find(r => r.id === refId);
@@ -3214,7 +3291,7 @@
 
     const [totalsRes, entriesRes, actsRes, actsCountRes] = await Promise.all([
       db.from('entry_totals').select('period, total_fee, bonus_total').eq('referee_id', refId),
-      db.from('monthly_entries').select('period, category, tournament_day, tournament_night, matches_day, matches_night, place1_day, place1_night, place3_day, place3_night, arbitraj_day, arbitraj_night')
+      db.from('monthly_entries').select('period, category, tournament_day, tournament_night, matches_day, matches_night, place1_day, place1_night, place3_day, place3_night, arbitraj_day, arbitraj_evening, arbitraj_night')
         .eq('referee_id', refId).gte('period', `${year}-01-01`).lte('period', `${year}-12-31`),
       db.from('saved_acts').select('id, period, total, created_at').eq('referee_id', refId).order('created_at', { ascending:false }).limit(5),
       db.from('saved_acts').select('id', { count:'exact', head:true }).eq('referee_id', refId),
@@ -3252,12 +3329,7 @@
 
     const entries = entriesRes.data || [];
     const breakdown = STATS_ACTIVITY_GROUPS.map(g => {
-      const total = entries.reduce((s, e) => {
-        const rc = rateCategories[e.category || ref.category] || {};
-        const rateDay = g.useGlobal ? Number(globalRates.arbitraj_day || 0) : Number(rc[g.day] || 0);
-        const rateNight = g.useGlobal ? Number(globalRates.arbitraj_night || 0) : Number(rc[g.night] || 0);
-        return s + Number(e[g.day] || 0) * rateDay + Number(e[g.night] || 0) * rateNight;
-      }, 0);
+      const total = entries.reduce((s, e) => s + activityFee(g, e, e.category || ref.category), 0);
       return { ...g, total };
     });
     renderStatsBreakdown(breakdown);
@@ -3361,7 +3433,7 @@
       document.getElementById('ovKpis').innerHTML = '<p class="stats-empty">Se încarcă…</p>';
       const [totalsRes, entriesRes, actsRes] = await Promise.all([
         db.from('entry_totals').select('referee_id, period, total_fee, bonus_total, last_name, first_name, category'),
-        db.from('monthly_entries').select('referee_id, period, category, tournament_day, tournament_night, matches_day, matches_night, place1_day, place1_night, place3_day, place3_night, arbitraj_day, arbitraj_night'),
+        db.from('monthly_entries').select('referee_id, period, category, tournament_day, tournament_night, matches_day, matches_night, place1_day, place1_night, place3_day, place3_night, arbitraj_day, arbitraj_evening, arbitraj_night'),
         db.from('saved_acts').select('period, total'),
       ]);
       ovData = { totals: totalsRes.data || [], entries: entriesRes.data || [], acts: actsRes.data || [] };
@@ -3422,13 +3494,7 @@
     const refCategoryMap = {};
     referees.forEach(r => { refCategoryMap[r.id] = r.category; });
     const activityGroups = STATS_ACTIVITY_GROUPS.map(g => {
-      let total = 0;
-      entries.forEach(e => {
-        const rc = rateCategories[e.category || refCategoryMap[e.referee_id]] || {};
-        const rateDay = g.useGlobal ? Number(globalRates.arbitraj_day || 0) : Number(rc[g.day] || 0);
-        const rateNight = g.useGlobal ? Number(globalRates.arbitraj_night || 0) : Number(rc[g.night] || 0);
-        total += Number(e[g.day] || 0) * rateDay + Number(e[g.night] || 0) * rateNight;
-      });
+      const total = entries.reduce((s, e) => s + activityFee(g, e, e.category || refCategoryMap[e.referee_id]), 0);
       return { ...g, total };
     });
     renderStatsBreakdown(activityGroups, 'ovActivityBreakdown', noActivityText(year));
@@ -3491,13 +3557,13 @@
   function computeMetricLabels(){
     return currentLang === 'ru' ? {
       tournament_day:'турниры день', tournament_night:'турниры ночь',
-      arbitraj_day:'судейство день', arbitraj_night:'судейство ночь',
+      arbitraj_day:'судейство Day', arbitraj_evening:'судейство Evening', arbitraj_night:'судейство Night',
       matches_day:'матчи выиграно день', matches_night:'матчи выиграно ночь',
       win_rate_day:'коэффициент побед день', win_rate_night:'коэффициент побед ночь',
       win_rate_total:'общий коэффициент побед',
     } : {
       tournament_day:'turnee zi', tournament_night:'turnee noapte',
-      arbitraj_day:'arbitrări zi', arbitraj_night:'arbitrări noapte',
+      arbitraj_day:'arbitrări Day', arbitraj_evening:'arbitrări Evening', arbitraj_night:'arbitrări Night',
       matches_day:'meciuri câștigate zi', matches_night:'meciuri câștigate noapte',
       win_rate_day:'coeficient câștiguri zi', win_rate_night:'coeficient câștiguri noapte',
       win_rate_total:'coeficient general câștiguri',
@@ -3528,13 +3594,13 @@
     const byRef = {};
     const categoryByRef = {}; // only meaningful when scope is a single month (per-period category)
     entries.forEach(e => {
-      const row = byRef[e.referee_id] ||= { tournament_day:0, tournament_night:0, matches_day:0, matches_night:0, arbitraj_day:0, arbitraj_night:0 };
+      const row = byRef[e.referee_id] ||= { tournament_day:0, tournament_night:0, matches_day:0, matches_night:0, arbitraj_day:0, arbitraj_evening:0, arbitraj_night:0 };
       Object.keys(row).forEach(key => row[key] += Number(e[key] || 0));
       categoryByRef[e.referee_id] = e.category;
     });
     const ratio = (wins, tournaments) => tournaments > 0 ? wins / tournaments * 100 : 0;
     const ranked = referees.map(ref => {
-      const v = byRef[ref.id] || { tournament_day:0, tournament_night:0, matches_day:0, matches_night:0, arbitraj_day:0, arbitraj_night:0 };
+      const v = byRef[ref.id] || { tournament_day:0, tournament_night:0, matches_day:0, matches_night:0, arbitraj_day:0, arbitraj_evening:0, arbitraj_night:0 };
       let value = Number(v[metric] || 0);
       if (metric === 'win_rate_day') value = ratio(v.matches_day, v.tournament_day);
       if (metric === 'win_rate_night') value = ratio(v.matches_night, v.tournament_night);
@@ -3597,7 +3663,7 @@
       ['matches_day','Meciuri zi'], ['matches_night','Meciuri noapte'],
       ['place1_day','Locul I zi'], ['place1_night','Locul I noapte'],
       ['place3_day','Locul III zi'], ['place3_night','Locul III noapte'],
-      ['arbitraj_day','Arbitraj zi'], ['arbitraj_night','Arbitraj noapte'],
+      ...arbitrajLabels(currentPeriod, 'Arbitraj'),
     ];
     const studioClass = name => String(name).toLowerCase() === 'rio' ? 'studio-rio' : String(name).toLowerCase() === 'mexico' ? 'studio-mexico' : '';
     head.innerHTML = `<tr><th rowspan="2">Participant</th>${metrics.map(([key,label]) => `<th colspan="${places.length}" class="grp metric-start ${key.endsWith('_night') ? 'metric-night' : ''}">${label}</th>`).join('')}</tr><tr>${metrics.map(() => places.map((s, i) => `<th class="${i === 0 ? 'metric-start' : ''} ${studioClass(s.name)}">${escapeHtml(s.name)}</th>`).join('')).join('')}</tr>`;
@@ -4231,15 +4297,15 @@
 
   // ══ ACT DE PRESTARE (printable) ══
   const actModal = document.getElementById('actModal');
-  const ITEM_ROWS = [
+  const actItemRows = period => [
     ['tournament_day','Participare turneu sportiv zi'], ['tournament_night','Participare turneu sportiv noapte'],
     ['matches_day','Meciuri câștigate zi'], ['matches_night','Meciuri câștigate noapte'],
     ['place1_day','Locul I turneu zi'], ['place1_night','Locul I turneu noapte'],
     ['place3_day','Locul III turneu zi'], ['place3_night','Locul III turneu noapte'],
-    ['arbitraj_day','Arbitraj turnee zi'], ['arbitraj_night','Arbitraj turnee noapte'],
+    ...arbitrajLabels(period, 'Arbitraj turnee'),
   ];
-  function rateFor(category, key){
-    if (key.startsWith('arbitraj')) return key.endsWith('day') ? globalRates.arbitraj_day : globalRates.arbitraj_night;
+  function rateFor(category, key, period){
+    if (key.startsWith('arbitraj')) return Number(arbitrajRatesFor(period)[key] || 0);
     return (rateCategories[category] || {})[key] || 0;
   }
   function bicForParticipant(ref){
@@ -4274,8 +4340,11 @@
     _actState = { refId, ref, snap, category, period: currentPeriod, total: 0, tax: 0, alteCompensari, viewOnly: false };
     setActEditable(true);
     let total = 0;
-    const rows = ITEM_ROWS.map(([key,label], index) => {
-      const rate = rateFor(category, key);
+    const itemRows = actItemRows(currentPeriod);
+    // The empty lines are only filler: one gives way to the third refereeing row.
+    const blankRows = `<tr class="act-blank-row"><td colspan="3"></td><td></td></tr>`.repeat(itemRows.length > 10 ? 2 : 3);
+    const rows = itemRows.map(([key,label], index) => {
+      const rate = rateFor(category, key, currentPeriod);
       const vol = entry[key] || 0;
       const fee = rate * vol;
       total += fee;
@@ -4336,9 +4405,7 @@
             <tbody>
               ${rows}
               ${alteCompensari > 0 ? `<tr class="act-total-row" data-act-deduction><td colspan="3">Alte Compensări</td><td class="r">-${fmtMoney(alteCompensari)}</td></tr>` : ''}
-              <tr class="act-blank-row"><td colspan="3"></td><td></td></tr>
-              <tr class="act-blank-row"><td colspan="3"></td><td></td></tr>
-              <tr class="act-blank-row"><td colspan="3"></td><td></td></tr>
+              ${blankRows}
               <tr class="act-total-row"><td colspan="3">TOTAL SPRE PLATĂ</td><td class="r" id="actTotal">${fmtMoney(netTotal)}</td></tr>
               <tr class="act-tax-row"><td colspan="3">inclusiv impozit ${taxPercent}%</td><td class="r" id="actTax">${fmtMoney(tax)}</td></tr>
             </tbody>
@@ -4505,7 +4572,8 @@
     // keeps the standard A4 width, while its height follows the rendered
     // content instead of leaving the unused lower part of an A4 page visible.
     const serviceRows = Array.from(root.querySelectorAll('[data-act-row]'));
-    if (serviceRows.length !== ITEM_ROWS.length || !root.querySelector('.act-beneficiary-mark') || !root.querySelector('.act-party:not(.act-beneficiary)')) {
+    // 10 rows until November 2026, 11 since; archived acts of both kinds must print.
+    if (![10, 11].includes(serviceRows.length) || !root.querySelector('.act-beneficiary-mark') || !root.querySelector('.act-party:not(.act-beneficiary)')) {
       throw new Error('Structura actului nu este compatibilă cu generatorul PDF vectorial.');
     }
     const pageWidth = 210;
@@ -4516,9 +4584,10 @@
     const rowHeight = 5.8;
     const blankRowHeight = 5.4;
     const summaryRowHeight = 5.8;
+    const blankRowCount = serviceRows.length > 10 ? 2 : 3;
     const partiesHeight = 59;
     const finalSummaryY = tableY + headerHeight + serviceRows.length * rowHeight
-      + 3 * blankRowHeight + summaryRowHeight;
+      + blankRowCount * blankRowHeight + summaryRowHeight;
     const paymentY = finalSummaryY + 12;
     const partiesY = paymentY + 13;
     const contentBottom = partiesY + partiesHeight;
@@ -4664,7 +4733,7 @@
     const deductionRow = root.querySelector('[data-act-deduction]');
     const deductionLabel = deductionRow ? deductionRow.children[0].textContent.trim() : '';
     const deductionValue = deductionRow ? deductionRow.children[1].textContent.trim() : '';
-    for (let index = 0; index < 3; index += 1) {
+    for (let index = 0; index < blankRowCount; index += 1) {
       drawRect(tableX, currentY, tableWidth, blankRowHeight);
       pdf.line(tableX + columns[0] + columns[1] + columns[2], currentY, tableX + columns[0] + columns[1] + columns[2], currentY + blankRowHeight);
       if (index === 0 && deductionRow) {
