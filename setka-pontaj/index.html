@@ -1199,6 +1199,12 @@
                 <span class="switch"><input type="checkbox" id="rHidden"><span class="switch-track"></span></span>
               </label>
             </div>
+            <div class="field full" id="rRemovedField">
+              <label class="visibility-setting">
+                <span class="visibility-copy"><strong id="rRemovedTitle"></strong><small>Lunile anterioare rămân neschimbate și nu se șterge nimic.</small></span>
+                <span class="switch"><input type="checkbox" id="rRemoved"><span class="switch-track"></span></span>
+              </label>
+            </div>
           </div>
         </div>
       </div>
@@ -1629,6 +1635,7 @@
     'Acoperă taxi pe nopți de turneu': 'Такси покрывается на ночных турнирах',
     'Adaugă 65 MDL la transport pentru fiecare turneu de noapte jucat luna asta.': 'Добавляет 65 MDL к транспорту за каждый ночной турнир, сыгранный в этом месяце.',
     'Ascunde din lista principală': 'Скрыть из основного списка',
+    'Lunile anterioare rămân neschimbate și nu se șterge nimic.': 'Предыдущие месяцы не меняются, ничего не удаляется.',
     'Participantul rămâne disponibil în filtrul „Participanți ascunși”.': 'Участник останется доступен в фильтре «Скрытые участники».',
     'Șterge': 'Удалить',
     'Profil sportiv indisponibil': 'Спортивный профиль недоступен',
@@ -2378,7 +2385,7 @@
       'Alte compensări (MDL)','Onorariu (MDL)','Impozit (%)','Impozit (MDL)',
       'Notițe','Ultima actualizare'
     ];
-    const rows = referees.slice()
+    const rows = referees.filter(ref => !isRemovedAndIdle(ref))
       .sort((a, b) => (a.last_name + ' ' + a.first_name).localeCompare(b.last_name + ' ' + b.first_name, 'ro', { sensitivity:'base' }))
       .map(ref => {
         const entry = entries[ref.id] || emptyEntry(ref.id);
@@ -2514,7 +2521,7 @@
 
   // ══ TRANSPORT PREVIEW — owner-only ledger, entirely separate from onorariu ══
   function transportRows(){
-    return referees.slice()
+    return referees.filter(ref => !isRemovedAndIdle(ref))
       .sort((a, b) => (a.last_name + ' ' + a.first_name).localeCompare(b.last_name + ' ' + b.first_name, 'ro', { sensitivity:'base' }))
       .map(ref => ({ ref, entry: entries[ref.id] || emptyEntry(ref.id) }))
       // km is a persistent per-referee setting now, not a monthly one — it alone
@@ -2711,6 +2718,27 @@
     return ALL_KEYS.some(k => (entry[k]||0) !== 0);
   }
 
+  // A player can be taken off the lists from a given pay month on
+  // (referees.inactive_from). Earlier months keep showing them. If they turn out
+  // to have played in a later month after all, they are listed again for it, so
+  // that work is never left unpaid without anyone noticing.
+  function isRemoved(ref, period = currentPeriod){
+    return !!ref.inactive_from && periodKey(period) >= ref.inactive_from;
+  }
+  function isRemovedAndIdle(ref){
+    return isRemoved(ref) && !hasActivity(entries[ref.id]);
+  }
+  function isHidden(ref){
+    return ref.active === false || isRemovedAndIdle(ref);
+  }
+  function monthTitle(key){
+    const [y, m] = key.split('-').map(Number);
+    return `${MONTH_NAMES[m - 1]} ${y}`;
+  }
+  function removedLabel(ref){
+    return tName('Retras din ', 'Исключён с: ', monthTitle(ref.inactive_from));
+  }
+
   function detailPreview(entry, refId){
     const items = [];
     if ((entry.region || '').trim()) items.push(escapeHtml(entry.region.trim()));
@@ -2745,7 +2773,7 @@
   // ══ ROWS RENDER ══
   const rowsBody = document.getElementById('rowsBody');
   function renderRows(){
-    let list = referees.filter(r => categoryFilter === '__hidden__' ? r.active === false : r.active !== false);
+    let list = referees.filter(r => isHidden(r) === (categoryFilter === '__hidden__'));
     if (searchTerm) {
       list = list.filter(r => (r.last_name+' '+r.first_name).toLowerCase().includes(searchTerm));
     }
@@ -2795,7 +2823,7 @@
       nameTd.className = 'name-cell';
       const initials = `${ref.first_name?.[0] || ''}${ref.last_name?.[0] || ''}`.toUpperCase();
       nameTd.innerHTML = `<div class="participant-identity"><span class="participant-avatar" data-row-avatar="${ref.id}">${escapeHtml(initials)}</span><div class="participant-copy"><div class="name-line"><div class="full">${escapeHtml(ref.last_name)} ${escapeHtml(ref.first_name)}</div><button type="button" class="quick-edit-btn" data-quick-edit-ref="${ref.id}" title="Informații participant" aria-label="${tName('Informații despre ', 'Информация о ', escapeHtml(ref.last_name) + ' ' + escapeHtml(ref.first_name))}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7.5"/><path d="M10 13v-4M10 7h.01" stroke-linecap="round"/></svg></button><button type="button" class="quick-edit-btn" data-stats-ref="${ref.id}" title="Statistici participant" aria-label="${tName('Statistici pentru ', 'Статистика для ', escapeHtml(ref.last_name) + ' ' + escapeHtml(ref.first_name))}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 15V9M10 15V5M15 15v-3"/></svg></button></div>
-        <span class="cat-badge cat-${safeClassToken(entry.category || ref.category)}">${escapeHtml(entry.category || ref.category)}</span>${ref.active === false ? ' <span class="detail-chip">Ascuns</span>' : ''}${missingProfilePreview(ref)}</div></div>`;
+        <span class="cat-badge cat-${safeClassToken(entry.category || ref.category)}">${escapeHtml(entry.category || ref.category)}</span>${ref.active === false ? ' <span class="detail-chip">Ascuns</span>' : ''}${isRemoved(ref) ? ` <span class="detail-chip">${escapeHtml(removedLabel(ref))}</span>` : ''}${missingProfilePreview(ref)}</div></div>`;
       tr.appendChild(nameTd);
 
       itemKeysFor(currentPeriod).forEach(key => {
@@ -3460,11 +3488,15 @@
     const activeMonths = new Set(totals.filter(r => rowTotal(r) > 0).map(r => r.period)).size;
     const avgMonthly = activeMonths ? totalPaid / activeMonths : 0;
     const actsThisYear = ovData.acts.filter(a => a.period.startsWith(year)).length;
-    const incompleteCount = referees.filter(r => !r.bank_name || !r.fiscal_code || !r.iban || !r.contract_number || !r.contract_date).length;
+    // Someone removed before this year isn't part of it; someone already removed
+    // doesn't need their profile completed any more.
+    const roster = referees.filter(r => !r.inactive_from || r.inactive_from > `${year}-01-01`);
+    const listed = referees.filter(r => !isRemoved(r, businessPeriod(new Date())));
+    const incompleteCount = listed.filter(r => !r.bank_name || !r.fiscal_code || !r.iban || !r.contract_number || !r.contract_date).length;
 
     document.getElementById('ovKpis').innerHTML = `
       <div class="stats-kpi gold"><div class="stats-kpi-label">${withYear('Total plătit', 'Всего выплачено', year)}</div><div class="stats-kpi-value">${fmtMoney(totalPaid)} MDL</div></div>
-      <div class="stats-kpi"><div class="stats-kpi-label">${withYear('Participanți activi', 'Активных участников', year)}</div><div class="stats-kpi-value">${activeCount} / ${referees.length}</div></div>
+      <div class="stats-kpi"><div class="stats-kpi-label">${withYear('Participanți activi', 'Активных участников', year)}</div><div class="stats-kpi-value">${activeCount} / ${roster.length}</div></div>
       <div class="stats-kpi"><div class="stats-kpi-label">${withYear('Medie lunară', 'Среднее в месяц', year)}</div><div class="stats-kpi-value">${fmtMoney(avgMonthly)} MDL</div></div>
       <div class="stats-kpi"><div class="stats-kpi-label">${withYear('Acte generate', 'Актов создано', year)}</div><div class="stats-kpi-value">${actsThisYear}</div></div>
       <div class="stats-kpi"><div class="stats-kpi-label">${t('Profiluri incomplete')}</div><div class="stats-kpi-value">${incompleteCount}</div></div>
@@ -3484,7 +3516,7 @@
     const catActive = {};
     totals.filter(r => rowTotal(r) > 0).forEach(r => { (catActive[r.category] ||= new Set()).add(r.referee_id); });
     const catGroups = CATEGORY_ORDER.map(c => ({
-      key: `${c} (${catActive[c] ? catActive[c].size : 0}/${referees.filter(r => r.category === c).length})`,
+      key: `${c} (${catActive[c] ? catActive[c].size : 0}/${roster.filter(r => r.category === c).length})`,
       color: CATEGORY_COLORS[c],
       total: catTotals[c] || 0,
     }));
@@ -3537,7 +3569,7 @@
     }));
 
     const activeRefIds = new Set(Object.entries(byRef).filter(([, v]) => v > 0).map(([id]) => id));
-    const inactive = referees.filter(r => r.active !== false && !activeRefIds.has(r.id));
+    const inactive = roster.filter(r => r.active !== false && !activeRefIds.has(r.id));
     document.getElementById('ovInactive').innerHTML = inactive.length
       ? `<div class="stats-inactive-list">${inactive.map(r => `<span class="detail-chip">${escapeHtml(r.last_name)} ${escapeHtml(r.first_name)}</span>`).join('')}</div>`
       : `<p class="stats-empty">${currentLang === 'ru' ? `Ни у одного активного участника не было оплаченной активности в ${year}.` : `Toți participanții activi au avut activitate plătită în ${year}.`}</p>`;
@@ -3548,9 +3580,9 @@
       ['bank_name', 'bancă'], ['fiscal_code', 'cod fiscal'], ['iban', 'IBAN'], ['contract_number', 'nr. contract'], ['contract_date', 'data contract'],
     ];
     document.getElementById('ovDataHygiene').innerHTML = missingFields.map(([field, label]) => {
-      const count = referees.filter(r => !String(r[field] || '').trim()).length;
+      const count = listed.filter(r => !String(r[field] || '').trim()).length;
       const rowLabel = currentLang === 'ru' ? `Без поля «${label}»` : `Fără ${label}`;
-      return `<div class="stats-hygiene-row"><span>${rowLabel}</span><b>${count} / ${referees.length}</b></div>`;
+      return `<div class="stats-hygiene-row"><span>${rowLabel}</span><b>${count} / ${listed.length}</b></div>`;
     }).join('');
   }
 
@@ -3668,7 +3700,7 @@
     const studioClass = name => String(name).toLowerCase() === 'rio' ? 'studio-rio' : String(name).toLowerCase() === 'mexico' ? 'studio-mexico' : '';
     head.innerHTML = `<tr><th rowspan="2">Participant</th>${metrics.map(([key,label]) => `<th colspan="${places.length}" class="grp metric-start ${key.endsWith('_night') ? 'metric-night' : ''}">${label}</th>`).join('')}</tr><tr>${metrics.map(() => places.map((s, i) => `<th class="${i === 0 ? 'metric-start' : ''} ${studioClass(s.name)}">${escapeHtml(s.name)}</th>`).join('')).join('')}</tr>`;
     const lookup = new Map((studioEntries || []).map(e => [`${e.referee_id}:${e.studio_id}`, e]));
-    body.innerHTML = referees.filter(r => r.active !== false).map(ref => { const cat = (entries[ref.id] || {}).category || ref.category; return `<tr><td class="name-cell"><div class="full">${escapeHtml(ref.last_name)} ${escapeHtml(ref.first_name)}</div><span class="cat-badge cat-${safeClassToken(cat)}">${escapeHtml(cat)}</span></td>${metrics.map(([key]) => places.map((studio, i) => {
+    body.innerHTML = referees.filter(r => !isHidden(r)).map(ref => { const cat = (entries[ref.id] || {}).category || ref.category; return `<tr><td class="name-cell"><div class="full">${escapeHtml(ref.last_name)} ${escapeHtml(ref.first_name)}</div><span class="cat-badge cat-${safeClassToken(cat)}">${escapeHtml(cat)}</span></td>${metrics.map(([key]) => places.map((studio, i) => {
       const value = Number((lookup.get(`${ref.id}:${studio.id}`) || {})[key] || 0);
       return `<td class="num-cell num ${i === 0 ? 'metric-start' : ''} ${studioClass(studio.name)}"><input type="number" min="0" step="1" value="${value}" data-studio-ref="${ref.id}" data-studio-id="${studio.id}" data-studio-key="${key}" aria-label="${escapeHtml(ref.last_name)} ${escapeHtml(ref.first_name)}, ${escapeHtml(studio.name)}, ${escapeHtml(KEY_LABELS[key])}" ${periodLocked ? 'disabled' : ''}></td>`;
     }).join('')).join('')}</tr>`; }).join('');
@@ -3907,7 +3939,7 @@
     referees.slice().sort((a,b)=>a.last_name.localeCompare(b.last_name)).forEach(ref => {
       const row = document.createElement('div');
       row.className = 'bonus-row';
-      row.innerHTML = `<label>${escapeHtml(ref.last_name)} ${escapeHtml(ref.first_name)} <span class="cat-badge cat-${safeClassToken(ref.category)}">${escapeHtml(ref.category)}</span>${ref.active===false ? ' <em style="color:var(--ink-2)">(inactiv)</em>' : ''}</label>
+      row.innerHTML = `<label>${escapeHtml(ref.last_name)} ${escapeHtml(ref.first_name)} <span class="cat-badge cat-${safeClassToken(ref.category)}">${escapeHtml(ref.category)}</span>${ref.active===false ? ' <em style="color:var(--ink-2)">(inactiv)</em>' : ''}${ref.inactive_from ? ` <em style="color:var(--ink-2)">(${escapeHtml(removedLabel(ref).toLowerCase())})</em>` : ''}</label>
         <button class="icon-btn" data-edit-ref="${ref.id}">✎</button>`;
       el.appendChild(row);
     });
@@ -4168,7 +4200,14 @@
     document.getElementById('rContractNo').value = display.contract_number || '';
     document.getElementById('rContractDate').value = localizeRomanianDate(display.contract_date || '');
     document.getElementById('rHidden').checked = display.active === false;
-    ['rLastName','rFirstName','rCategory','rBank','rFiscal','rIban','rContractNo','rContractDate','rHidden'].forEach(id => {
+    // The switch speaks about the month on screen: already removed → shows since
+    // when, otherwise turning it on removes them starting with this month.
+    const removed = !!refId && isRemoved(ref);
+    document.getElementById('rRemovedField').style.display = refId ? '' : 'none';
+    document.getElementById('rRemoved').checked = removed;
+    document.getElementById('rRemovedTitle').textContent = tName('Scoate din listă începând cu ', 'Исключить из списка, начиная с: ',
+      monthTitle(removed ? ref.inactive_from : periodKey(currentPeriod)));
+    ['rLastName','rFirstName','rCategory','rBank','rFiscal','rIban','rContractNo','rContractDate','rHidden','rRemoved'].forEach(id => {
       document.getElementById(id).disabled = locked;
     });
     document.getElementById('saveRef').disabled = locked;
@@ -4258,6 +4297,13 @@
       contract_date: localizeRomanianDate(document.getElementById('rContractDate').value) || null,
       active: !document.getElementById('rHidden').checked,
     };
+    // Written only when the switch was actually moved, so editing an older month
+    // of someone removed later never touches their removal date.
+    const editedRef = editingRefId && referees.find(r => r.id === editingRefId);
+    const removeChecked = document.getElementById('rRemoved').checked;
+    if (editedRef && removeChecked !== isRemoved(editedRef)) {
+      payload.inactive_from = removeChecked ? periodKey(currentPeriod) : null;
+    }
     if (!payload.last_name || !payload.first_name) { alert(t('Nume și prenume sunt obligatorii.')); return; }
     try {
       if (!editingRefId) {
