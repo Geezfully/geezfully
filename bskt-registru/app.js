@@ -842,6 +842,7 @@ Object.assign(I18N.ro, {
   sz_titlu:'Sezonul afișat: echipele, meciurile și statisticile sezonului ales. Datele 3×3 rămân ca istoric.', sz_istoric:'istoric', sz_curent:'curent',
   mt_stTest:'Test', mt_stTestTitlu:'Meci de test: se plătește, dar nu intră în statistici', mt_stAnulat:'Anulat', mt_stAnulatTitlu:'Meci anulat: nu se joacă și nu se plătește',
   mt_sferturi:'Sferturi', mt_prel:'Prel.', mt_nuAIntrat:'n-a intrat', mt_nuAIntratTitlu:'Rezerva nu a intrat în teren în acest meci', mt_arbitri:'Arbitri',
+  pl_x_jucat:'Meciuri jucate (brut)', pl_x_arbNr:'Arbitraj (nr.)', pl_x_arb:'Arbitraj (brut)', pl_x_opNr:'Operator (nr.)', pl_x_op:'Operator (brut)',
   op_operator:'Operator', op_operatori:'Operatori', op_rol:(txt)=>`Operator (${txt})`, op_niciunul:'Niciun operator în această perioadă.',
   op_regula:(j,jb,c,cb)=>`Un operator la fiecare meci: ${jb} lei brut (${j} net); căpitanul ${cb} brut (${c} net).`,
   op_tJucator:'Operator: net pe meci', op_tCapitan:'Operator căpitan: net pe meci', op_lipsa:(n)=>`${n} ${plural(n,'mt_meciuriSuffix','ro')} fără operator`,
@@ -938,6 +939,7 @@ Object.assign(I18N.ru, {
   sz_titlu:'Показанный сезон: команды, матчи и статистика выбранного сезона. Данные 3×3 остаются как история.', sz_istoric:'история', sz_curent:'текущий',
   mt_stTest:'Тест', mt_stTestTitlu:'Тестовый матч: оплачивается, но не входит в статистику', mt_stAnulat:'Отменён', mt_stAnulatTitlu:'Матч отменён: не играется и не оплачивается',
   mt_sferturi:'Четверти', mt_prel:'ОТ', mt_nuAIntrat:'не выходил', mt_nuAIntratTitlu:'Запасной не выходил на площадку в этом матче', mt_arbitri:'Судьи',
+  pl_x_jucat:'Сыгранные матчи (брутто)', pl_x_arbNr:'Судейство (кол-во)', pl_x_arb:'Судейство (брутто)', pl_x_opNr:'Оператор (кол-во)', pl_x_op:'Оператор (брутто)',
   op_operator:'Оператор', op_operatori:'Операторы', op_rol:(txt)=>`Оператор (${txt})`, op_niciunul:'За этот период операторов нет.',
   op_regula:(j,jb,c,cb)=>`Один оператор на каждый матч: ${jb} лей брутто (${j} нетто); капитану ${cb} брутто (${c} нетто).`,
   op_tJucator:'Оператор: нетто за матч', op_tCapitan:'Оператор-капитан: нетто за матч', op_lipsa:(n)=>`${n} ${plural(n,'mt_meciuriSuffix','ru')} без оператора`,
@@ -5090,14 +5092,14 @@ function payWithReferees(played, from, to){
   operatorPayRows(from, to).forEach(o=>{
     let row = rows.find(r=>r.participantId===o.participantId);
     if(!row){ const ded = deductionsFor(o.participantId, from, to); row = payLine(o.participantId, o.nume, null, { ded, dePlata:-ded.total, freelancer:o.freelancer }); rows.push(row); }
-    row.meciuriOp = o.meciuriOp; payAddWork(row, o);
+    row.meciuriOp = o.meciuriOp; row.brutOp = o.brut; payAddWork(row, o);
   });
   return rows;
 }
 function payLine(id, nume, ref, over){
   return { participantId:id, ref, zero:true, nume, echipe:'', echipaIds:[], meciuri:0, v:0, i:0, cap:0, rez:0, jucator:0, net:0, ret:0, brut:0, brutFreelancer:0, freelancer:true, coef:null, perDay:{}, items:[], ded:{ spal:0, daune:0, antr:0, total:0 }, dePlata:0, ...over };
 }
-function payAddTurnee(row, r){ row.turnee = r.turnee; row.meciuriArb = r.meciuriArb || 0; return payAddWork(row, r); }
+function payAddTurnee(row, r){ row.turnee = r.turnee; row.meciuriArb = r.meciuriArb || 0; row.brutArb = r.brut; return payAddWork(row, r); }
 // adds the income outside playing (refereeing, operating) to a person's line
 function payAddWork(row, r){
   row.zero = false; row.extra = [...(row.extra||[]), ...r.items].sort((a,b)=>a.day.localeCompare(b.day)); row.net += r.net; row.brut += r.brut; row.brutFreelancer += r.brut; row.ret += r.brut-r.net; row.dePlata += r.brut;
@@ -5229,7 +5231,7 @@ function downloadPlatiExport(){
   if(!rows.length) return;
   const tags = [o.fl==='da' ? t('pe_fFl') : o.fl==='nu' ? t('pe_fNonFl') : '', o.team ? echipaName(o.team) : '', o.player ? all.find(r=>r.participantId===o.player)?.nume : '', o.ded ? t('pe_fDed') : ''].filter(Boolean);
   const slug = s => searchNorm(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-  exportPlatiExcel({ from:o.from, to:o.to, rows, all, days, showDays:o.days, note:tags.join(' · '),
+  exportPlatiExcel({ from:o.from, to:o.to, rows, all, days, showDays:o.days, echipa:!!o.team, note:tags.join(' · '),
                      file:`bskt-plati_${o.from}_${o.to}${tags.length ? '_'+tags.map(slug).join('_') : ''}.xlsx` });
   closeModal('plati-export-modal');
 }
@@ -5276,28 +5278,34 @@ function payStaffSheet(from, to){
       ws[ref].s = { alignment:{ vertical:'center', wrapText:k==='note' || c===5 || k==='head' }, ...(table?{ border }:{}), ...look[k], font:{ name:'Calibri', sz:11, ...look[k].font } }; } });
   return ws;
 }
-function exportPlatiExcel({ from, to, rows, all, days, showDays, note, file }){
+function exportPlatiExcel({ from, to, rows, all, days, showDays, note, file, echipa }){
   if(!window.XLSX){ alert('Excel indisponibil'); return; }
   days = days.filter(d=>rows.some(r=>r.perDay[d]));   // no empty columns for days whose games aren't played or were cancelled
   const filtered = rows.length !== all.length;
   const r2 = v => Math.round((v||0)*100)/100;
   const nDays = showDays ? days.length : 0;
+  // where the money comes from: games played + refereeing + operating = Brut necesar. One team's file has only its games.
+  const work = echipa ? [] : [
+    { h:t('pl_x_jucat'), money:true, v:r=>r2(r.brut-(r.brutArb||0)-(r.brutOp||0)) },
+    { h:t('pl_x_arbNr'), v:r=>(r.turnee||0)+(r.meciuriArb||0) }, { h:t('pl_x_arb'), money:true, v:r=>r2(r.brutArb) },
+    ...(to>=TARIF_OPERATOR.deLa ? [{ h:t('pl_x_opNr'), v:r=>r.meciuriOp||0 }, { h:t('pl_x_op'), money:true, v:r=>r2(r.brutOp) }] : [])];
+  const nW = work.length, W0 = 12+nDays, isW = c => c>=W0 && c<W0+nW;
   // what paying needs: the freelancer's IDNO, contract, bank and IBAN; kept as text so Excel shows every digit
-  const head = [t('pl_th_nr'), t('pl_th_jucator'), t('pl_th_echipa'), t('pl_th_victorii'), t('pl_th_infrangeri'), t('pl_th_rol'), t('fl_label'), 'IDNO', t('fd_nrContract'), t('fd_dataContract'), t('fd_iban'), t('fd_banca'), ...(showDays ? days.map(ddmm) : []),
+  const head = [t('pl_th_nr'), t('pl_th_jucator'), t('pl_th_echipa'), t('pl_th_victorii'), t('pl_th_infrangeri'), t('pl_th_rol'), t('fl_label'), 'IDNO', t('fd_nrContract'), t('fd_dataContract'), t('fd_iban'), t('fd_banca'), ...(showDays ? days.map(ddmm) : []), ...work.map(w=>w.h),
     t('pl_th_netJucator'), t('pl_th_coef'), t('pl_th_brutNecesar'), t('pl_th_retinere15'), t('pl_th_netRamas'),
     t('nav_spalatorie'), t('nav_daune'), t('nav_antrenamente'), t('pl_th_dePlataBrut'), t('pl_th_observatie')];
   // column 0 numbers the players 1, 2, 3…; the TOTAL / TOTAL PROGRAMAT labels sit in the name column
-  const C = { nr:0, nume:1, echipa:2, v:3, i:4, rol:5, fl:6, idno:7, contract:8, dataContract:9, iban:10, banca:11, net:12+nDays, coef:13+nDays, brut:14+nDays, ret:15+nDays, ramas:16+nDays, spal:17+nDays, daune:18+nDays, antr:19+nDays, plata:20+nDays, obs:21+nDays };
+  const C = { nr:0, nume:1, echipa:2, v:3, i:4, rol:5, fl:6, idno:7, contract:8, dataContract:9, iban:10, banca:11, net:12+nDays+nW, coef:13+nDays+nW, brut:14+nDays+nW, ret:15+nDays+nW, ramas:16+nDays+nW, spal:17+nDays+nW, daune:18+nDays+nW, antr:19+nDays+nW, plata:20+nDays+nW, obs:21+nDays+nW };
   const bankOf = p => p?.banca || '';   // only what is recorded — an empty cell shows the bank still has to be filled in
   // paid gross as a freelancer without the papers for it: said on the line, in red
   const lipsaActe = r => { if(!r.freelancer || !(r.brut>0)) return ''; const p = r.ref || participant(r.participantId);
     const l = [[p?.idno,'IDNO'],[p?.nrContract,t('pl_actContract')],[p?.iban,'IBAN']].filter(([v])=>!String(v||'').trim()).map(x=>x[1]);
     return l.length ? t('pl_obsLipsaActe')(l.join(', ')) : ''; };
   const body = rows.map((r,k)=>{ const p = r.ref || participant(r.participantId); return [k+1, r.nume, r.echipe, r.v, r.i, payFileRole(r), t(r.freelancer?'fl_da':'fl_nu'),
-    String(p?.idno||''), String(p?.nrContract||''), p?.dataContract ? fmtDate(p.dataContract) : '', String(p?.iban||''), bankOf(p), ...(showDays ? days.map(d=>r.perDay[d]||0) : []),
+    String(p?.idno||''), String(p?.nrContract||''), p?.dataContract ? fmtDate(p.dataContract) : '', String(p?.iban||''), bankOf(p), ...(showDays ? days.map(d=>r.perDay[d]||0) : []), ...work.map(w=>w.v(r)),
     r2(r.net), r.coef==null?'':Math.round(r.coef*100)/100, r2(r.brut), r2(r.ret), r2(r.net), r.ded.spal, r.ded.daune, r.ded.antr, r2(r.dePlata), [payObservation(r), lipsaActe(r)].filter(Boolean).join('; ')]; });
-  const moneyIdx = new Set([C.net, C.brut, C.ret, C.ramas, C.spal, C.daune, C.antr, C.plata, ...Array.from({length:nDays},(_,k)=>C.banca+1+k)]);
-  const total = head.map((_,i)=> i===C.nume ? t('pl_total') : (i===C.v||i===C.i) ? body.reduce((s,r)=>s+r[i],0) : moneyIdx.has(i) ? r2(body.reduce((s,r)=>s+Number(r[i]||0),0)) : '');
+  const moneyIdx = new Set([C.net, C.brut, C.ret, C.ramas, C.spal, C.daune, C.antr, C.plata, ...Array.from({length:nDays},(_,k)=>C.banca+1+k), ...work.flatMap((w,k)=>w.money ? [W0+k] : [])]);
+  const total = head.map((_,i)=> i===C.nume ? t('pl_total') : (i===C.v||i===C.i||(isW(i)&&!moneyIdx.has(i))) ? body.reduce((s,r)=>s+r[i],0) : moneyIdx.has(i) ? r2(body.reduce((s,r)=>s+Number(r[i]||0),0)) : '');
 
   // "Total programat": how many player wins and losses the period should have; the note names what is missing
   const plan = payProgram(from, to), progV = plan.v;
@@ -5330,7 +5338,7 @@ function exportPlatiExcel({ from, to, rows, all, days, showDays, note, file }){
     for(let c=0; c<head.length; c++){
       if(r===0){ if(c===0) ws.A1.s = { font:{ bold:true, sz:15, color:{rgb:'1F2933'} } }; continue; }
       if(r===R.head){
-        const bg = c===C.brut ? BLUE_HEAD : c===C.ramas ? YELLOW_HEAD : '343D49';
+        const bg = c===C.brut ? BLUE_HEAD : c===C.ramas ? YELLOW_HEAD : isW(c) ? '4A5F78' : '343D49';
         style(r, c, { font:{ bold:true, color:{rgb: (c===C.brut||c===C.ramas) ? '1F2933' : 'FFFFFF'} }, fill:{ fgColor:{rgb:bg} },
                       alignment:{ horizontal:'center', vertical:'center', wrapText:true } });
       } else if(r===R.tot1 || r===R.tot2){
@@ -5343,6 +5351,7 @@ function exportPlatiExcel({ from, to, rows, all, days, showDays, note, file }){
         const x = c===C.fl ? { font:{ bold:true, color:{rgb:(fl?FL_DA:FL_NU).font} }, fill:{ fgColor:{rgb:(fl?FL_DA:FL_NU).fill} }, alignment:{ horizontal:'center', vertical:'center' } }
                 : c===C.brut ? { fill:{ fgColor:{rgb:BLUE} } }
                 : c===C.ramas ? { fill:{ fgColor:{rgb:YELLOW} } }
+                : isW(c) ? { fill:{ fgColor:{rgb:'F1F6FB'} }, ...(moneyIdx.has(c) ? {} : { alignment:{ horizontal:'center', vertical:'center' } }), ...(aoa[r][c] ? {} : { font:{ color:{rgb:'A3ACB8'} } }) }
                 : c===C.nr ? { font:{ color:{rgb:'5B6573'} }, alignment:{ horizontal:'center', vertical:'center' } }
                 : c===C.obs && rows[r-R.first] && lipsaActe(rows[r-R.first]) ? { font:{ color:{rgb:FL_NU.font} } } : {};
         style(r, c, x);
