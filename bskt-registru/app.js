@@ -842,6 +842,8 @@ Object.assign(I18N.ro, {
   sz_titlu:'Sezonul afișat: echipele, meciurile și statisticile sezonului ales. Datele 3×3 rămân ca istoric.', sz_istoric:'istoric', sz_curent:'curent',
   mt_stTest:'Test', mt_stTestTitlu:'Meci de test: se plătește, dar nu intră în statistici', mt_stAnulat:'Anulat', mt_stAnulatTitlu:'Meci anulat: nu se joacă și nu se plătește',
   mt_sferturi:'Sferturi', mt_prel:'Prel.', mt_nuAIntrat:'n-a intrat', mt_nuAIntratTitlu:'Rezerva nu a intrat în teren în acest meci', mt_arbitri:'Arbitri',
+  ax_titlu:'Arbitri și operatori', ax_f_total:'Total', ax_f_zile:'Pe zile', ax_f_meciuri:'Pe meciuri', ax_f_turnee:'Turnee pe luni', ax_tarif:'Suma pe meci', ax_tarifT:'Suma pe turneu', ax_totalGen:'TOTAL ARBITRI + OPERATORI', ax_niciunul:'Niciun arbitru în această perioadă.',
+  ax_zileNota:'câte meciuri a avut fiecare în fiecare zi', ax_data:'Data', ax_ora:'Ora', ax_meci:'Meci', ax_scor:'Scor', ax_solo:'un singur arbitru',
   pl_x_jucat:'Meciuri jucate (brut)', pl_x_arbNr:'Arbitraj (nr.)', pl_x_arb:'Arbitraj (brut)', pl_x_opNr:'Operator (nr.)', pl_x_op:'Operator (brut)',
   op_operator:'Operator', op_operatori:'Operatori', op_rol:(txt)=>`Operator (${txt})`, op_niciunul:'Niciun operator în această perioadă.',
   op_regula:(j,jb,c,cb)=>`Un operator la fiecare meci: ${jb} lei brut (${j} net); căpitanul ${cb} brut (${c} net).`,
@@ -939,6 +941,8 @@ Object.assign(I18N.ru, {
   sz_titlu:'Показанный сезон: команды, матчи и статистика выбранного сезона. Данные 3×3 остаются как история.', sz_istoric:'история', sz_curent:'текущий',
   mt_stTest:'Тест', mt_stTestTitlu:'Тестовый матч: оплачивается, но не входит в статистику', mt_stAnulat:'Отменён', mt_stAnulatTitlu:'Матч отменён: не играется и не оплачивается',
   mt_sferturi:'Четверти', mt_prel:'ОТ', mt_nuAIntrat:'не выходил', mt_nuAIntratTitlu:'Запасной не выходил на площадку в этом матче', mt_arbitri:'Судьи',
+  ax_titlu:'Судьи и операторы', ax_f_total:'Итого', ax_f_zile:'По дням', ax_f_meciuri:'По матчам', ax_f_turnee:'Турниры по месяцам', ax_tarif:'Сумма за матч', ax_tarifT:'Сумма за турнир', ax_totalGen:'ИТОГО СУДЬИ + ОПЕРАТОРЫ', ax_niciunul:'За этот период судей нет.',
+  ax_zileNota:'сколько матчей у каждого в каждый день', ax_data:'Дата', ax_ora:'Время', ax_meci:'Матч', ax_scor:'Счёт', ax_solo:'один судья',
   pl_x_jucat:'Сыгранные матчи (брутто)', pl_x_arbNr:'Судейство (кол-во)', pl_x_arb:'Судейство (брутто)', pl_x_opNr:'Оператор (кол-во)', pl_x_op:'Оператор (брутто)',
   op_operator:'Оператор', op_operatori:'Операторы', op_rol:(txt)=>`Оператор (${txt})`, op_niciunul:'За этот период операторов нет.',
   op_regula:(j,jb,c,cb)=>`Один оператор на каждый матч: ${jb} лей брутто (${j} нетто); капитану ${cb} брутто (${c} нетто).`,
@@ -4517,25 +4521,98 @@ function payOperatorsHtml(){
     </table></div>
   </div>`;
 }
+// The library cannot write page setup: add it to the finished file (A4 landscape, one page wide, page numbers), and freeze
+// the header rows. setup[i] = { row, col } to freeze on sheet i; the frozen rows also repeat on every printed page.
+function saveLandscapeXlsx(wb, file, setup){
+  const quote = n => `'${n.replace(/'/g,"''")}'`;
+  wb.Workbook = { ...(wb.Workbook||{}), Names: wb.SheetNames.flatMap((n,i)=>setup[i]?.row ? [{ Name:'_xlnm.Print_Titles', Sheet:i, Ref:`${quote(n)}!$${setup[i].row}:$${setup[i].row}` }] : []) };
+  const zip = XLSX.CFB.read(new Uint8Array(XLSX.write(wb, { type:'array', bookType:'xlsx' })), { type:'array' });
+  wb.SheetNames.forEach((_,i)=>{
+    const f = XLSX.CFB.find(zip, `/xl/worksheets/sheet${i+1}.xml`), { row=0, col=0 } = setup[i] || {};
+    const pane = row||col ? `<pane${col?` xSplit="${col}"`:''}${row?` ySplit="${row}"`:''} topLeftCell="${XLSX.utils.encode_cell({ r:row, c:col })}" activePane="${row&&col?'bottomRight':row?'bottomLeft':'topRight'}" state="frozen"/>` : '';
+    const xml = new TextDecoder().decode(new Uint8Array(f.content))
+      .replace(/<dimension/, '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension')
+      .replace(/<sheetView workbookViewId="0"\/>/, `<sheetView showGridLines="0"${i===0?' tabSelected="1"':''} workbookViewId="0">${pane}</sheetView>`)
+      .replace(/(<pageMargins[^>]*\/>)/, '$1<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;L&amp;A&amp;R&amp;P / &amp;N</oddFooter></headerFooter>');
+    f.content = new TextEncoder().encode(xml); f.size = f.content.length;
+  });
+  const url = URL.createObjectURL(new Blob([new Uint8Array(XLSX.CFB.write(zip, { fileType:'zip', type:'array', compression:true }))], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const a = document.createElement('a'); a.href = url; a.download = file; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 10000);
+}
+// Referees and operators of the period: "Total" (who is paid what), "Pe zile" (games per day), "Pe meciuri" (one row per game)
 function exportArbitriExcel(){
   if(!window.XLSX){ alert('Excel indisponibil'); return; }
-  const rows = refereePayRows(payState.from, payState.to);
-  const r2 = v=>Math.round(v*100)/100, pe5 = sezonDeData(payState.from)?.format==='5x5' && !rows.some(r=>r.turnee);
-  const colLucru = t(pe5?'mt_meciuri5':'ar3_turnee'), colNet = pe5 ? t('pl_th_net') : t('ar2_net')(TARIF_ARBITRI.turneu);
-  const regula = pe5 ? t('ar5_regula')(money(TARIF_ARBITRI.meci||0), TARIF_ARBITRI.retinerePct, money(refereeGross(TARIF_ARBITRI.meci||0))) : t('ar2_regula')(TARIF_ARBITRI.turneu, TARIF_ARBITRI.retinerePct, refereeGross(TARIF_ARBITRI.turneu));
-  const head = [t('ar_th_arbitru'), t('fl_label'), colLucru, colNet, t('ar2_retinere')(TARIF_ARBITRI.retinerePct), t('pl_th_dePlataBrut')];
-  const body = rows.map(r=>[r.arbitru, t(r.freelancer?'fl_da':'fl_nu'), refWorkText(r), r2(r.net), r2(r.brut-r.net), r2(r.brut)]);
-  const detailHead = [t('ar3_luna'), t('ar_th_arbitru'), colLucru, colNet, t('pl_th_dePlataBrut')];
-  const detail = rows.flatMap(r=>r.items.map(it=>it.meci ? [`${fmtDate(it.day)} #${it.meci.nr??''}`, r.arbitru, `${echipaName(it.meci.echipaAId)} – ${echipaName(it.meci.echipaBId)}`, it.net, it.brut] : [monthLabel(it.luna), r.arbitru, r2(it.turnee), it.net, it.brut]));
-  const ops = operatorPayRows(payState.from, payState.to), opSum = k => r2(ops.reduce((s,o)=>s+o[k],0));
-  const opRows = ops.length ? [[], [t('op_operatori')], [t('op_operator'), ...head.slice(1)], ...ops.map(o=>[o.nume, t(o.freelancer?'fl_da':'fl_nu'), opWorkText(o), r2(o.net), r2(o.brut-o.net), r2(o.brut)]),
-    [t('pl_total'), '', opWorkText({ meciuriOp:opSum('meciuriOp') }), opSum('net'), r2(opSum('brut')-opSum('net')), opSum('brut')]] : [];
-  const sum = i => body.reduce((s,r)=>s+Number(r[i]||0),0);
-  const ws = XLSX.utils.aoa_to_sheet([[`BSKT Cup — ${t('pl_tabArbitri')} ${fmtDate(payState.from)} – ${fmtDate(payState.to)}`], [regula], [], head, ...body,
-    [t('pl_total'), '', refWorkText(rows.reduce((s,r)=>({ turnee:s.turnee+r.turnee, meciuriArb:s.meciuriArb+(r.meciuriArb||0) }), { turnee:0, meciuriArb:0 })), r2(sum(3)), r2(sum(4)), r2(sum(5))], [], [t('ar3_detalii')], detailHead, ...detail, ...opRows]);
-  ws['!cols'] = [{wch:24},{wch:24},{wch:10},{wch:16},{wch:16},{wch:16}];
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, t('pl_tabArbitri').slice(0,30));
-  XLSX.writeFile(wb, `bskt-arbitri_${payState.from}_${payState.to}.xlsx`);
+  const { from, to } = payState, r2 = v=>Math.round((v||0)*100)/100;
+  const person = r => ({ nume:r.arbitru||r.nume, fl:r.freelancer, n:(r.turnee||0)+(r.meciuriArb||0)+(r.meciuriOp||0), net:r2(r.net), brut:r2(r.brut), items:r.items, turnee:r.turnee||0, mixt:!!(r.turnee && r.meciuriArb) });
+  const refs = refereePayRows(from, to).map(person), ops = operatorPayRows(from, to).map(person), withOps = to >= TARIF_OPERATOR.deLa;
+  const turnee = refs.some(r=>r.turnee), perGame = refs.some(r=>r.items.some(i=>i.meci)) || ops.length>0;
+  const unit = turnee ? (perGame ? `${t('ar3_turnee')} + ${t('mt_meciuri5')}` : t('ar3_turnee')) : t('mt_meciuri5');
+  const groups = [{ key:'arb', titlu:t('mt_arbitri'), nume:t('ar_th_arbitru'), unit, rows:refs }, ...(withOps ? [{ key:'op', titlu:t('op_operatori'), nume:t('op_operator'), unit:t('mt_meciuri5'), rows:ops }] : [])];
+  const titlu = withOps ? t('ax_titlu') : t('mt_arbitri'), perioada = `${fmtDate(from)} – ${fmtDate(to)}`;
+  const HEAD = { arb:'2F5D8C', op:'B4651E' }, SOFT = { arb:'EAF2FA', op:'FDF1E5' }, SUM = { arb:'CFE1F3', op:'F9DDBF' };
+  const line = { style:'thin', color:{rgb:'D0D5DB'} }, border = { top:line, bottom:line, left:line, right:line };
+  // one sheet: rows of { v:[cells], look:(column)=>style, h } — every styled cell gets a border and the same font
+  const sheet = (list, width, cols, merges=[]) => {
+    const ws = XLSX.utils.aoa_to_sheet(list.map(x=>x.v));
+    list.forEach((x,r)=>{ if(!x.look) return; for(let c=0; c<width; c++){ const ref = XLSX.utils.encode_cell({r,c}); ws[ref] ||= { t:'s', v:'' };
+      const k = x.look(c) || {}; if(k.z && ws[ref].t==='n') ws[ref].z = k.z;
+      ws[ref].s = { ...(x.plain ? {} : { border }), alignment:{ vertical:'center', horizontal:k.al||'center', wrapText:!!k.wrap }, ...(k.bg ? { fill:{ fgColor:{rgb:k.bg} } } : {}), font:{ name:'Calibri', sz:k.sz||12, bold:!!k.b, italic:!!k.it, color:{rgb:k.fg||'1F2933'} } }; } });
+    ws['!cols'] = cols.map(wch=>({ wch })); ws['!rows'] = list.map(x=>({ hpt:x.h||21 }));
+    ws['!merges'] = merges; ws['!margins'] = { left:.4, right:.4, top:.45, bottom:.55, header:.2, footer:.25 };
+    return ws;
+  };
+  const span = (list, width) => list.flatMap((x,r)=>x.span ? [{ s:{r,c:0}, e:{r,c:width-1} }] : []);
+  const title = (txt, sub) => [{ v:[txt], span:true, plain:true, h:30, look:()=>({ al:'left', b:true, sz:18 }) }, { v:[sub], span:true, plain:true, h:20, look:()=>({ al:'left', fg:'5B6573' }) }];
+  const wb = XLSX.utils.book_new(), setup = [];
+
+  // ── Total ──
+  const W = 8, MDL = '#,##0.00', zN = turnee ? '#,##0.##' : '#,##0', add = (rows,k) => r2(rows.reduce((s,r)=>s+r[k],0));
+  const sums = rows => [add(rows,'n'), '', add(rows,'net'), r2(add(rows,'brut')-add(rows,'net')), add(rows,'brut')];
+  const cellLook = (c, x={}) => ({ al: c===1 ? 'left' : c>=4 ? 'right' : 'center', z: c===3 ? zN : c>=4 ? MDL : '', ...x });
+  const tot = title(`BSKT Cup — ${titlu}`, perioada);
+  groups.forEach(g=>{
+    tot.push({ v:[], h:10 }, { v:[g.titlu.toUpperCase()], span:true, h:26, look:()=>({ al:'left', b:true, sz:14, fg:'FFFFFF', bg:HEAD[g.key] }) });
+    tot.push({ v:[t('pl_th_nr'), g.nume, t('fl_label'), g.unit, t(g.key==='arb' && turnee && !perGame ? 'ax_tarifT' : 'ax_tarif'), t('pl_th_net'), t('ar2_retinere')(TARIF_ARBITRI.retinerePct), t('pl_th_dePlataBrut')], h:34, look:()=>({ b:true, wrap:true, bg:SUM[g.key] }) });
+    g.rows.forEach((r,k)=>tot.push({ v:[k+1, r.nume, t(r.fl?'fl_da':'fl_nu'), r2(r.n), r.n && !r.mixt ? r2(r.brut/r.n) : '', r.net, r2(r.brut-r.net), r.brut],
+      look:c=>cellLook(c, { bg: c===7 ? SUM[g.key] : k%2 ? SOFT[g.key] : 'FFFFFF', b:c===1||c===3||c===7, ...(c===2 && !r.fl ? { fg:'9B2C24' } : c===0 ? { fg:'5B6573' } : {}) }) }));
+    if(!g.rows.length) tot.push({ v:[t(g.key==='op'?'op_niciunul':'ax_niciunul')], span:true, look:()=>({ it:true, fg:'5B6573' }) });
+    tot.push({ v:['', `${t('pl_total')} — ${g.titlu}`, '', ...sums(g.rows)], h:24, look:c=>cellLook(c, { b:true, bg:SUM[g.key] }) });
+  });
+  if(groups.length>1) tot.push({ v:[], h:10 }, { v:['', t('ax_totalGen'), '', '', '', ...sums([...refs, ...ops]).slice(2)], h:30, look:c=>cellLook(c, { b:true, sz:14, fg:'1D5A2E', bg:'B9E3C4' }) });
+  XLSX.utils.book_append_sheet(wb, sheet(tot, W, [6,34,13,13,15,17,17,20], span(tot, W)), t('ax_f_total')); setup.push({});
+
+  // ── Pe zile / Pe meciuri: only games have a day; tournaments are listed by month below ──
+  const dayOf = it => it.meci ? it.day : null, days = [...new Set([...refs,...ops].flatMap(r=>r.items.map(dayOf)).filter(Boolean))].sort();
+  if(days.length){
+    const w = days.length+2, zile = title(`${titlu} — ${t('ax_f_zile').toLowerCase()}`, `${perioada} · ${t('ax_zileNota')}`);
+    groups.forEach(g=>{
+      zile.push({ v:[], h:10 }, { v:[g.titlu, ...days.map(ddmm), t('pl_total')], h:26, look:c=>({ al:c?'center':'left', b:true, fg:'FFFFFF', bg:HEAD[g.key] }) });
+      const n = (r,d) => r.items.filter(i=>dayOf(i)===d).length;
+      const rows = g.rows.filter(r=>r.items.some(i=>i.meci));
+      rows.forEach((r,k)=>zile.push({ v:[r.nume, ...days.map(d=>n(r,d)||''), r.items.filter(i=>i.meci).length], look:c=>({ al:c?'center':'left', b:c===0||c===w-1, bg:c===w-1 ? SUM[g.key] : c && n(r,days[c-1]) ? SOFT[g.key] : 'FFFFFF' }) }));
+      const all = d => rows.reduce((s,r)=>s+n(r,d),0);
+      zile.push({ v:[t('pl_total'), ...days.map(all), days.reduce((s,d)=>s+all(d),0)], h:24, look:c=>({ al:c?'center':'left', b:true, bg:SUM[g.key] }) });
+    });
+    XLSX.utils.book_append_sheet(wb, sheet(zile, w, [28, ...days.map(()=>8.5), 11], span(zile, w)), t('ax_f_zile')); setup.push({ col:1 });
+
+    const who = m => (DB.meciArbitri||[]).filter(x=>x.meciId===m.id).sort((a,b)=>a.pozitie-b.pozitie).map(x=>refereeName(x.arbitruId));
+    const games = DB.meciuri.filter(m=>isPaidMatch(m) && m.data>=from && m.data<=to && is5x5(m)).sort((a,b)=>a.data.localeCompare(b.data) || (a.nr||0)-(b.nr||0));
+    const NO = t('sp_neintrodus'), SOLO = t('ax_solo');
+    const list = [{ v:[t('ax_data'), t('pl_th_nr'), t('ax_ora'), t('ax_meci'), t('ax_scor'), `${t('ar_th_arbitru')} 1`, `${t('ar_th_arbitru')} 2`, t('op_operator')], h:28, look:c=>({ b:true, fg:'FFFFFF', bg:c===7?HEAD.op:c>4?HEAD.arb:'343D49' }) }];
+    games.forEach(m=>{ const a = who(m), op = (DB.meciOperatori||[]).find(x=>x.meciId===m.id), odd = days.indexOf(m.data)%2;
+      const v = [fmtDate(m.data), m.nr??'', String(m.ora||'').slice(0,5), `${echipaName(m.echipaAId)} – ${echipaName(m.echipaBId)}`, winnerOf(m) ? `${m.scorA} : ${m.scorB}` : '—', a[0]||NO, a[1]||(a.length ? SOLO : NO), op ? participantName(op.participantId) : NO];
+      list.push({ v, look:c=>({ al:c===3||c>4?'left':'center', b:c===3, bg:odd?'F1F4F8':'FFFFFF', ...(v[c]===NO ? { fg:'9B2C24', bg:'FBE9E7', b:true } : v[c]===SOLO ? { it:true, fg:'7B8794' } : {}) }) }); });
+    const ws = sheet(list, 8, [13,7,9,36,12,24,24,24]); ws['!autofilter'] = { ref:`A1:H${list.length}` };
+    XLSX.utils.book_append_sheet(wb, ws, t('ax_f_meciuri')); setup.push({ row:1 });
+  }
+  const months = refs.flatMap(r=>r.items.filter(i=>!i.meci).map(i=>[monthLabel(i.luna), r.nume, r2(i.turnee), r2(i.net), r2(i.brut)]));
+  if(months.length){
+    const list = [{ v:[t('ar3_luna'), t('ar_th_arbitru'), t('ar3_turnee'), t('pl_th_net'), t('pl_th_dePlataBrut')], h:28, look:()=>({ b:true, fg:'FFFFFF', bg:HEAD.arb }) },
+      ...months.map((v,k)=>({ v, look:c=>({ al:c<2?'left':c===2?'center':'right', b:c===1||c===4, bg:k%2?SOFT.arb:'FFFFFF', z:c>2?MDL:c===2?'#,##0.##':'' }) }))];
+    XLSX.utils.book_append_sheet(wb, sheet(list, 5, [24,34,14,20,22]), t('ax_f_turnee')); setup.push({ row:1 });
+  }
+  saveLandscapeXlsx(wb, `bskt-arbitri${withOps?'-operatori':''}_${from}_${to}.xlsx`, setup);
 }
 function toggleRefereeFreelancer(id){
   const a = DB.arbitri.find(x=>x.id===id); if(!a) return;
