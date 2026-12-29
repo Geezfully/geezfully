@@ -1,6 +1,6 @@
 /* BSKT Registru — local test mode. Active ONLY on localhost / 127.0.0.1 with ?test in the address; inert anywhere else.
    Reads come from the live database under the signed-in admin's own session; every write — and the tables and columns
-   the 5×5 season adds (sezoane, meci_arbitri, tabel5_config, echipe.sezon_id, meciuri.status …) — stays in this
+   the 5×5 season adds (sezoane, meci_arbitri, meci_operatori, tabel5_config, echipe.sezon_id, meciuri.status …) — stays in this
    browser (localStorage "bskt-test-v1"). Nothing is ever written to the live database from here. */
 (function(){
   const ON = ['localhost','127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('test');
@@ -21,15 +21,16 @@
       { id:SEZ3, cod:'3x3-2026', nume:'3×3 · septembrie–noiembrie 2026', format:'3x3', de_la:'2026-09-19', pana_la:'2026-11-30', jucatori_lot:4 },
       { id:SEZ5, cod:'5x5-2026', nume:'5×5 · din decembrie 2026', format:'5x5', de_la:'2026-12-01', pana_la:null, jucatori_lot:6 },
     ],
-    tarife_plata: [['căpitan','victorie',370],['căpitan','înfrângere',300],['jucător','victorie',320],['jucător','înfrângere',250],['rezervă','victorie',320],['rezervă','înfrângere',250]]
+    tarife_plata: [['căpitan','victorie',369.75],['căpitan','înfrângere',297.5],['jucător','victorie',318.75],['jucător','înfrângere',250.75],['rezervă','victorie',318.75],['rezervă','înfrângere',250.75]]
       .map(([rol,situatie,net])=>({ id:`seed-tarif-${rol}-${situatie}`, valabil_de_la:'2026-12-01', rol, situatie, net, retinere_pct:15, observatie:null })),
     tabel5_config: [{ id:true, url:null, cheie:null, activ:false, actualizat_la:null }],
     app_config: [
       { key:'tarif_administrator', value:JSON.stringify({ zi:1200, deLa:'2026-12-01' }) },
+      { key:'tarif_operator', value:JSON.stringify({ jucator:85, capitan:102, deLa:'2026-12-01' }) },   // migration 20261229120000
       { key:'tarif_manager', value:JSON.stringify({ eurMeci:8, cursEur:null, deLa:'2026-12-01' }) },
     ],
   };
-  const LOCAL_ONLY = new Set(['sezoane','meci_arbitri','tabel5_config']);
+  const LOCAL_ONLY = new Set(['sezoane','meci_arbitri','meci_operatori','tabel5_config']);
   // tables read in full once and filtered here (their new columns don't exist live yet, or local rows mix in often)
   const FULL = new Set(['echipe','meciuri','meci_jucatori','participanti','tabel_jucatori','arbitri','tarife_plata','app_config','saptamani_blocate','meciuri_sterse']);
   const PK = { app_config:'key', saptamani_blocate:'luni', meciuri_sterse:'cheie', tabel_jucatori:'cheie', tabel5_config:'id', tabel_config:'id' };
@@ -53,10 +54,11 @@
   const cache = new Map();   // table → live rows (FULL tables)
   let offlineSnap = null;
   async function liveAll(t){
-    if(LOCAL_ONLY.has(t)) return [];
+    if(LOCAL_ONLY.has(t) && !OFFLINE) return [];
     if(OFFLINE){
       offlineSnap ||= fetch('_local/offline.json', { cache:'no-store' }).then(r=>r.json());
-      return (await offlineSnap)[t] || [];
+      const rows = (await offlineSnap)[t] || [];
+      return t==='sezoane' || t==='tabel5_config' ? [] : rows;
     }
     if(cache.has(t)) return cache.get(t);
     const p = (async()=>{
@@ -67,10 +69,19 @@
         out.push(...(data||[]));
         if(!data || data.length<1000) break;
       }
-      return out;
+      return newRates(t, out);
     })();
     cache.set(t, p);
     return p;
+  }
+  // what the migration 20261229120000 does to the live rows: the 5×5 rates given as gross, on every game from 01.12.2026
+  const RATE_DEC = { 370:369.75, 300:297.5, 320:318.75, 250:250.75 };
+  async function newRates(t, rows){
+    if(t==='tarife_plata') return rows.filter(r=>r.valabil_de_la!=='2026-12-01');   // the seeded rows stand in
+    if(t!=='meci_jucatori') return rows;
+    const dec = new Set((await liveAll('meciuri')).filter(m=>m.data>='2026-12-01').map(m=>m.id));
+    return rows.map(r=>{ const net = dec.has(r.meci_id) ? RATE_DEC[Number(r.suma_net)] : null; if(!net) return r;
+      const brut = Math.round(net/0.85*100)/100; return { ...r, suma_net:net, suma_bruta:brut, retinere:Math.round((brut-net)*100)/100 }; });
   }
   function virtualCols(t, r){
     if(t==='echipe') r.sezon_id ??= SEZ3;
@@ -80,7 +91,7 @@
       if(r.scor_detalii===undefined) r.scor_detalii = null;
     }
     if(t==='meci_jucatori'){ r.a_intrat ??= true; if(r.nr_tricou===undefined) r.nr_tricou = null; }
-    if(t==='app_config' && r.key==='tarif_arbitri'){ try { const v = typeof r.value==='string' ? JSON.parse(r.value) : r.value; if(v.meci==null) r.value = JSON.stringify({ ...v, meci:120, meciDeLa:'2026-12-01' }); } catch(_){} }
+    if(t==='app_config' && r.key==='tarif_arbitri'){ try { const v = typeof r.value==='string' ? JSON.parse(r.value) : r.value; if(v.meci==null || v.meci===120) r.value = JSON.stringify({ ...v, meci:119, meciDeLa:'2026-12-01' }); } catch(_){} }
     return r;
   }
   // the live rows of a table with this browser's changes applied (inserted, changed, deleted rows; seeded rows)
@@ -199,10 +210,10 @@
     return row;
   }
   async function unique(t, row){
-    if(!['meci_jucatori','echipe','meciuri','meci_arbitri'].includes(t)) return;
+    if(!['meci_jucatori','echipe','meciuri','meci_arbitri','meci_operatori'].includes(t)) return;
     const rows = await rowsOf(t), pk = pkOf(t);
     const clash = (cols) => rows.some(r=>String(r[pk])!==String(row[pk]) && cols.every(c=>c==='nume' ? String(r.nume).toLowerCase()===String(row.nume).toLowerCase() : eqv(r[c], row[c])));
-    const rules = { meci_jucatori:[['meci_id','participant_id']], echipe:[['sezon_id','nume']], meciuri:[['sezon_id','nr']], meci_arbitri:[['meci_id','pozitie'],['meci_id','arbitru_id']] }[t] || [];
+    const rules = { meci_jucatori:[['meci_id','participant_id']], echipe:[['sezon_id','nume']], meciuri:[['sezon_id','nr']], meci_arbitri:[['meci_id','pozitie'],['meci_id','arbitru_id']], meci_operatori:[['meci_id']] }[t] || [];
     for(const cols of rules) if(cols.every(c=>row[c]!=null) && clash(cols)) throw { message:`duplicate key value violates unique constraint (${t}: ${cols.join(', ')})`, code:'23505' };
   }
   async function write(t, q){
@@ -236,7 +247,7 @@
           if(ov.upd[t]) delete ov.upd[t][k];
           out.push(r);
           if(t==='meciuri'){   // cascades + "deleted by hand" memory
-            for(const c of ['meci_jucatori','meci_arbitri']) for(const x of (await rowsOf(c)).filter(x=>x.meci_id===r.id)){ const kk=String(x.id); if(isLocalRow(c, kk)) ov.ins[c]=ov.ins[c].filter(y=>String(y.id)!==kk); else (ov.del[c] ||= []).push(kk); }
+            for(const c of ['meci_jucatori','meci_arbitri','meci_operatori']) for(const x of (await rowsOf(c)).filter(x=>x.meci_id===r.id)){ const kk=String(x.id); if(isLocalRow(c, kk)) ov.ins[c]=ov.ins[c].filter(y=>String(y.id)!==kk); else (ov.del[c] ||= []).push(kk); }
             if(r.nr!=null) (ov.ins.meciuri_sterse ||= []).push({ cheie:(r.sezon_id===SEZ5?'nr5:':'nr:')+r.nr, sters_de:null, sters_la:new Date().toISOString() });
           }
         }

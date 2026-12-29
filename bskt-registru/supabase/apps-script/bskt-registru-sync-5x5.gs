@@ -37,10 +37,13 @@
  *             for each side, a sub-heading row, and 6 player rows; referees to the right of "Judge 1" / "Judge 2";
  *             "Запасной 1 играл" / "Запасной 2 играл" columns say (1 / 0) whether team 1's / team 2's sub came on.
  *   Player data: headings Name · Level · Team Names (the 5×5 teams).
+ *   Судьи (optional): one row per game — № · Судья 1 · Судья 2 · Оператор. The day sheets repeat these names in their
+ *             hidden Staff columns (Judge 1 / Judge 2 / Camera), which stand in when this sheet or a heading is missing.
  */
 
 const SHEET_RESULTS = 'Results';
 const SHEET_PLAYERS = 'Player data';
+const SHEET_STAFF = 'Судьи';
 const DAY_SHEET = /^\d{2}\.\d{2}\.\d{4}$/;   // 14.12.2026 — "Day template" and anything else are ignored
 
 let TZ_ = 'Europe/Chisinau';
@@ -53,7 +56,7 @@ function doGet(e) {
   const book = sheetId ? apiBook_(sheetId) : appBook_(SpreadsheetApp.getActiveSpreadsheet());
   TZ_ = book.timeZone || TZ_;
   const days = book.names.filter(n => DAY_SHEET.test(n));
-  const got = book.read([{ sheet: SHEET_RESULTS }, { sheet: SHEET_PLAYERS }].concat(days.map(n => ({ sheet: n }))));
+  const got = book.read([{ sheet: SHEET_RESULTS }, { sheet: SHEET_PLAYERS }, { sheet: SHEET_STAFF }].concat(days.map(n => ({ sheet: n }))));
   try {
     const res = results_(got[0]);
     const players = players_(got[1]);
@@ -62,7 +65,8 @@ function doGet(e) {
       generat: new Date().toISOString(),
       coloane: res.coloane,
       rezultate: res.rows,
-      zile: days.map((n, i) => day_(n, got[2 + i])),
+      zile: days.map((n, i) => day_(n, got[3 + i])),
+      oficiali: staff_(got[2]),
       jucatori: players.jucatori,
       echipe: players.echipe,
     });
@@ -162,7 +166,20 @@ function results_(d) {
   return { rows: out, coloane: head.filter(x => x !== '') };
 }
 
-// One day sheet: { foaie, data, blocuri: [{ nr, ora, a, b, castigator, arbitri, rezerveIntrat, jucA, jucB }] }
+// Referees and operator of every game: [{ nr, arbitri: [first, second], operator }], or null when the sheet cannot be read
+function staff_(d) {
+  if (!d) return null;
+  const v = d.shown;
+  let h = -1;
+  for (let r = 0; r < Math.min(v.length, 8) && h < 0; r++) if (findCol_(v[r], 'Судья 1') >= 0) h = r;
+  if (h < 0) return null;
+  const cn = findCol_(v[h], '№'), c1 = findCol_(v[h], 'Судья 1'), c2 = findCol_(v[h], 'Судья 2'), co = findCol_(v[h], 'Оператор');
+  if (cn < 0 || c2 < 0 || co < 0) return null;
+  return v.slice(h + 1).filter(r => /^\d+$/.test(String(r[cn]).trim()))
+    .map(r => ({ nr: r[cn], arbitri: [r[c1], r[c2]], operator: r[co] }));
+}
+
+// One day sheet: { foaie, data, blocuri: [{ nr, ora, a, b, castigator, arbitri, operator, rezerveIntrat, jucA, jucB }] }
 // Every position is taken from the labels of the block, so a column inserted in a day sheet does not shift the data.
 function day_(name, d) {
   const v = d ? d.shown : [], raw = d ? d.raw : [];
@@ -171,7 +188,8 @@ function day_(name, d) {
   const rightOf = (r, c) => { if (c < 0) return -1; for (let k = c + 1; k <= c + 3; k++) if (cell(r, k) !== '') return k; return c + 1; };
   const blocuri = [];
   for (let r = 0; r < v.length; r++) {
-    const cm = findCol_(v[r], 'Match#');
+    let cm = findCol_(v[r], 'Match#');
+    if (cm < 0 && findCol_(v[r], 'Start time') > 0) cm = 0;   // the label typed over (22.12: "x"): the row is still a game
     if (cm < 0) continue;
     let hr = -1;                                   // the heading row "Jersey# · Name · Level"
     for (let k = r + 1; k <= r + 4 && k < v.length && hr < 0; k++) if (findCol_(v[k], 'Jersey#') >= 0) hr = k;
@@ -191,7 +209,7 @@ function day_(name, d) {
     let subs = ['', ''];
     for (let i = playerRows.length - 1; i >= 0; i--) { const k = playerRows[i]; if (cell(k, s1) !== '' || cell(k, s2) !== '') { subs = [cell(k, s1), cell(k, s2)]; break; } }
     blocuri.push({ nr: cell(r, rightOf(r, cm)), ora: ct >= 0 ? time_(raw[r] ? raw[r][ct] : '', cell(r, ct)) : '', castigator: label('Winner'),
-                   a: cell(r + 1, cA), b: cell(r + 1, cB), arbitri: [label('Judge 1'), label('Judge 2')], rezerveIntrat: subs,
+                   a: cell(r + 1, cA), b: cell(r + 1, cB), arbitri: [label('Judge 1'), label('Judge 2')], operator: label('Camera'), rezerveIntrat: subs,
                    jucA: side(sideCols(cA)), jucB: side(sideCols(cB)) });
     r = hr + 7;
   }

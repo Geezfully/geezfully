@@ -51,6 +51,8 @@ function freelancerBadge(on){ return `<span class="badge ${on?'green':'muted'}">
 let TARIF_ARBITRI = { ...DEFAULT_TARIF_ARBITRI };
 // 5×5 (from 01.12.2026): referees per game, a daily administrator per game day, team managers per game in EUR; all NET
 let TARIF_ADMINISTRATOR = { zi:1200, deLa:'2026-12-01' };
+// the operator of each 5×5 game (one per game, a player); a captain has a higher rate
+let TARIF_OPERATOR = { jucator:85, capitan:102, deLa:'2026-12-01' };
 let TARIF_MANAGER = { eurMeci:8, cursEur:null, deLa:'2026-12-01' };
 function staffGross(net){ return Math.round(net/(1-TARIF_ARBITRI.retinerePct/100)*100)/100; }
 let TERENURI = DEFAULT_TERENURI.slice();
@@ -839,7 +841,13 @@ Object.assign(I18N.ro, {
   sf_hint:'Se numără meciurile jucate și cele de test (nu cele anulate sau programate). Managerii echipelor încă nu sunt înregistrați.', ar_tMeci:(d)=>`MDL net pe meci (5×5, din ${d})`,
   sz_titlu:'Sezonul afișat: echipele, meciurile și statisticile sezonului ales. Datele 3×3 rămân ca istoric.', sz_istoric:'istoric', sz_curent:'curent',
   mt_stTest:'Test', mt_stTestTitlu:'Meci de test: se plătește, dar nu intră în statistici', mt_stAnulat:'Anulat', mt_stAnulatTitlu:'Meci anulat: nu se joacă și nu se plătește',
-  mt_sferturi:'Sferturi', mt_prel:'Prel.', mt_nuAIntrat:'n-a intrat', mt_nuAIntratTitlu:'Rezerva nu a intrat în teren în acest meci', mt_arbitri:'Arbitri', mt_status:'Stare meci',
+  mt_sferturi:'Sferturi', mt_prel:'Prel.', mt_nuAIntrat:'n-a intrat', mt_nuAIntratTitlu:'Rezerva nu a intrat în teren în acest meci', mt_arbitri:'Arbitri',
+  op_operator:'Operator', op_operatori:'Operatori', op_rol:(txt)=>`Operator (${txt})`, op_niciunul:'Niciun operator în această perioadă.',
+  op_regula:(j,jb,c,cb)=>`Un operator la fiecare meci: ${jb} lei brut (${j} net); căpitanul ${cb} brut (${c} net).`,
+  op_tJucator:'Operator: net pe meci', op_tCapitan:'Operator căpitan: net pe meci', op_lipsa:(n)=>`${n} ${plural(n,'mt_meciuriSuffix','ro')} fără operator`,
+  ar5_regula:(net,pct,brut)=>`Fiecare arbitru, la fiecare meci: ${brut} lei brut. Achită reținerea de ${pct}% și rămâne cu ${net} lei.`, ar5_hint:'Apăsați pe un nume pentru lista meciurilor. Arbitrii și operatorii vin din tabelul Google, foaia „Судьи”.',
+  ar5_singur:(n)=>`${n} ${plural(n,'mt_meciuriSuffix','ro')} cu un singur arbitru`, tb_r_arbitri_necunoscuti:'Arbitri necunoscuți', tb_r_operatori_necunoscuti:'Operatori necunoscuți', tb_r_arbitri_noi:'Arbitri adăugați din jucători',
+  mt_status:'Stare meci',
   mt_stJucat:'Jucat', mt_stProgramat:'Programat', mt_aIntrat:'a intrat',
   mt_needPlayers5:'În 5×5 fiecare echipă are cel puțin 5 jucători.', mt_jucatFaraScor:'Un meci „Jucat” are nevoie de scor.',
   mt_dupaMiezulNoptii:'după miezul nopții', mt_dupaMiezulNoptiiTitlu:(zi,urm)=>`Jucat pe ${urm}, după miezul nopții. Face parte din ziua de joc ${zi} (seara care a început la 18:00).`, ec_forma:'Formă', ec_formaV:'V', ec_formaI:'Î', ec_puncteTitlu:'Puncte marcate : primite', mt_dinSiteTitlu:'Rezultat oficial preluat automat de pe 3x3.bsktcup.com', mt_programat:'Programat', mt_syncSursa:'Rezultatele se preiau automat de pe', mt_syncUltima:'ultima sincronizare', mt_syncNiciodata:'încă nesincronizat', mt_syncAcum:'Sincronizează acum', mt_syncRuleaza:'Se sincronizează…', mt_syncEroare:'Sincronizarea a eșuat:',
@@ -859,7 +867,7 @@ Object.assign(I18N.ro, {
   pl_notaLipsa:(a,b)=>`Meciurile din ${a} – ${b} se plătesc cu ianuarie, dar perioada aleasă nu le cuprinde. Folosiți „Luna curentă” sau începeți de la ${a}.`, pl_notaLuna:(l,a,b)=>`Excepție de sărbători: ${l} se plătește pentru ${a} – ${b}.`, pl_notaTrece:(c,n)=>`Perioada aleasă amestecă două luni de plată: decembrie se încheie pe ${c}, iar meciurile de la ${n} intră în ianuarie. Folosiți „Luna curentă” sau schimbați datele, ca să nu se plătească de două ori.`, pl_meciuri:'Meciuri jucate', pl_faraScor:'fără scor', pl_jucatori:'Jucători plătiți', pl_fondNet:'Fond net (MDL)', pl_brut:'Brut',
   pl_retinere:'Reținere 15%', pl_deduceri:'Deduceri', pl_deduceriSub:'spălătorie · daune · antrenamente', pl_maxim:'Plata maximă',
   pl_tabel:'Plăți pe jucător', pl_none:'Nicio înregistrare în perioada aleasă.', pl_total:'TOTAL', pl_th_nr:'Nr.', pl_totalProgramat:'TOTAL PROGRAMAT', pl_progDetaliu:(z,m)=>`${z} ${z===1?'zi':'zile'} × ${m} meciuri/zi × 4 jucători`, pl_progOk:'Toate meciurile programate sunt înregistrate.', pl_progDetaliu5:(n,l)=>`${n} ${n===1?'meci':'meciuri'} × ${l} jucători`, pl_progFaraScor:(x)=>`Meciuri trecute fără scor: ${x}.`, pl_progLoturi:(x)=>`Loturi incomplete: ${x}.`,
-  sp_foaie:'Arbitri și personal', sp_titlu:'Arbitri, administratori, manageri', sp_nota:'Arbitrii introduși sunt deja în foaia Plăți. Administratorii, managerii și rândurile roșii (neintroduse încă în aplicație) NU sunt în TOTAL-ul foii Plăți. Brutul presupune că persoana e freelancer.', sp_regulaArb:(s)=>`2 arbitri la fiecare meci, câte ${s} MDL net.`, sp_tarif:'Tarif net', sp_net:'Net (MDL)', sp_brut:'Brut (MDL)', sp_neintrodus:'Neintrodus', sp_inclusPlati:'Inclus în foaia Plăți', sp_arbLipsa:(n,m)=>`${n} arbitraje fără nume din ${m*2} (${m} meciuri × 2 arbitri)`, sp_manageri:'Managerii echipelor', sp_managerLipsa:'Managerul nu e introdus', mt_meciuri5:'Meciuri', pl_progLipsa:(v,m)=>`Lipsesc ${v} victorii și ${v} înfrângeri (≈ ${m} meciuri) față de program — verificați zilele fără meciuri sau loturile incomplete.`, pl_progPeste:(v)=>`Cu ${v} victorii/înfrângeri peste program.`, pl_progFiltru:'Export filtrat — comparația cu programul e pentru toți jucătorii.',
+  sp_foaie:'Arbitri și personal', sp_titlu:'Arbitri, administratori, manageri', sp_nota:'Arbitrii și operatorii introduși sunt deja în foaia Plăți. Administratorii, managerii și rândurile roșii (neintroduse încă în aplicație) NU sunt în TOTAL-ul foii Plăți. Brutul presupune că persoana e freelancer.', sp_regulaArb:(s)=>`2 arbitri la fiecare meci, câte ${s} MDL net.`, sp_tarif:'Tarif net', sp_net:'Net (MDL)', sp_brut:'Brut (MDL)', sp_neintrodus:'Neintrodus', sp_inclusPlati:'Inclus în foaia Plăți', sp_arbLipsa:(n,m)=>`${n} arbitraje fără nume din ${m*2} (${m} meciuri × 2 arbitri)`, sp_manageri:'Managerii echipelor', sp_managerLipsa:'Managerul nu e introdus', mt_meciuri5:'Meciuri', pl_progLipsa:(v,m)=>`Lipsesc ${v} victorii și ${v} înfrângeri (≈ ${m} meciuri) față de program — verificați zilele fără meciuri sau loturile incomplete.`, pl_progPeste:(v)=>`Cu ${v} victorii/înfrângeri peste program.`, pl_progFiltru:'Export filtrat — comparația cu programul e pentru toți jucătorii.',
   pl_th_jucator:'Jucător', pl_th_echipa:'Echipa', pl_th_m:'Meciuri', pl_th_v:'V', pl_th_i:'Î', pl_th_cap:'Căp.', pl_th_rez:'Rez.',
   pl_th_net:'Net', pl_th_ret:'Reținere', pl_th_brut:'Brut', pl_th_ded:'Deduceri', pl_th_dePlata:'De plătit', pl_th_rol:'Rol',
   pl_tarifeTitle:'Tarife în vigoare (net pe meci)', pl_tarifeSub:'Brut necesar = net ÷ 0,85; reținerea de 15% se calculează automat. Fiecare meci păstrează tariful din ziua lui.',
@@ -929,7 +937,13 @@ Object.assign(I18N.ru, {
   sf_hint:'Считаются сыгранные и тестовые матчи (не отменённые и не запланированные). Менеджеры команд ещё не записаны.', ar_tMeci:(d)=>`MDL нетто за матч (5×5, с ${d})`,
   sz_titlu:'Показанный сезон: команды, матчи и статистика выбранного сезона. Данные 3×3 остаются как история.', sz_istoric:'история', sz_curent:'текущий',
   mt_stTest:'Тест', mt_stTestTitlu:'Тестовый матч: оплачивается, но не входит в статистику', mt_stAnulat:'Отменён', mt_stAnulatTitlu:'Матч отменён: не играется и не оплачивается',
-  mt_sferturi:'Четверти', mt_prel:'ОТ', mt_nuAIntrat:'не выходил', mt_nuAIntratTitlu:'Запасной не выходил на площадку в этом матче', mt_arbitri:'Судьи', mt_status:'Статус матча',
+  mt_sferturi:'Четверти', mt_prel:'ОТ', mt_nuAIntrat:'не выходил', mt_nuAIntratTitlu:'Запасной не выходил на площадку в этом матче', mt_arbitri:'Судьи',
+  op_operator:'Оператор', op_operatori:'Операторы', op_rol:(txt)=>`Оператор (${txt})`, op_niciunul:'За этот период операторов нет.',
+  op_regula:(j,jb,c,cb)=>`Один оператор на каждый матч: ${jb} лей брутто (${j} нетто); капитану ${cb} брутто (${c} нетто).`,
+  op_tJucator:'Оператор: нетто за матч', op_tCapitan:'Оператор-капитан: нетто за матч', op_lipsa:(n)=>`${n} ${plural(n,'mt_meciuriSuffix','ru')} без оператора`,
+  ar5_regula:(net,pct,brut)=>`Каждому судье за каждый матч: ${brut} лей брутто. Он платит удержание ${pct}% и получает ${net} лей.`, ar5_hint:'Нажмите на имя, чтобы увидеть список матчей. Судьи и операторы берутся из таблицы Google, лист «Судьи».',
+  ar5_singur:(n)=>`${n} ${plural(n,'mt_meciuriSuffix','ru')} с одним судьёй`, tb_r_arbitri_necunoscuti:'Неизвестные судьи', tb_r_operatori_necunoscuti:'Неизвестные операторы', tb_r_arbitri_noi:'Судьи, добавленные из игроков',
+  mt_status:'Статус матча',
   mt_stJucat:'Сыгран', mt_stProgramat:'Запланирован', mt_aIntrat:'выходил',
   mt_needPlayers5:'В 5×5 у каждой команды минимум 5 игроков.', mt_jucatFaraScor:'Для статуса «Сыгран» нужен счёт.',
   mt_dupaMiezulNoptii:'после полуночи', mt_dupaMiezulNoptiiTitlu:(zi,urm)=>`Сыгран ${urm}, после полуночи. Относится к игровому дню ${zi} (вечер, начавшийся в 18:00).`, ec_forma:'Форма', ec_formaV:'В', ec_formaI:'П', ec_puncteTitlu:'Очки забито : пропущено', mt_dinSiteTitlu:'Официальный результат, автоматически взят с 3x3.bsktcup.com', mt_programat:'Запланирован', mt_syncSursa:'Результаты автоматически берутся с', mt_syncUltima:'последняя синхронизация', mt_syncNiciodata:'ещё не синхронизировано', mt_syncAcum:'Синхронизировать', mt_syncRuleaza:'Синхронизация…', mt_syncEroare:'Синхронизация не удалась:',
@@ -949,7 +963,7 @@ Object.assign(I18N.ru, {
   pl_notaLipsa:(a,b)=>`Матчи за ${a} – ${b} оплачиваются вместе с январём, но в выбранный период не входят. Нажмите «Текущий месяц» или начните с ${a}.`, pl_notaLuna:(l,a,b)=>`Праздничное исключение: ${l} оплачивается за ${a} – ${b}.`, pl_notaTrece:(c,n)=>`Выбранный период смешивает два месяца выплат: декабрь заканчивается ${c}, а матчи с ${n} входят в январь. Нажмите «Текущий месяц» или измените даты, чтобы не заплатить дважды.`, pl_meciuri:'Сыграно матчей', pl_faraScor:'без счёта', pl_jucatori:'Игроков к выплате', pl_fondNet:'Фонд нетто (MDL)', pl_brut:'Брутто',
   pl_retinere:'Удержание 15%', pl_deduceri:'Вычеты', pl_deduceriSub:'прачечная · ущерб · тренировки', pl_maxim:'Максимальная выплата',
   pl_tabel:'Выплаты по игрокам', pl_none:'Нет записей за выбранный период.', pl_total:'ИТОГО', pl_th_nr:'№', pl_totalProgramat:'ИТОГО ПО ПЛАНУ', pl_progDetaliu:(z,m)=>`${z} дн. × ${m} матчей/день × 4 игрока`, pl_progOk:'Все запланированные матчи записаны.', pl_progDetaliu5:(n,l)=>`Матчей: ${n} × ${l} игроков`, pl_progFaraScor:(x)=>`Прошедшие матчи без счёта: ${x}.`, pl_progLoturi:(x)=>`Неполные составы: ${x}.`,
-  sp_foaie:'Судьи и персонал', sp_titlu:'Судьи, администраторы, менеджеры', sp_nota:'Внесённые судьи уже есть на листе выплат. Администраторы, менеджеры и красные строки (ещё не внесены в приложение) НЕ входят в ИТОГО листа выплат. Брутто рассчитано как для фрилансера.', sp_regulaArb:(s)=>`2 судьи на каждый матч, по ${s} MDL нетто.`, sp_tarif:'Тариф нетто', sp_net:'Нетто (MDL)', sp_brut:'Брутто (MDL)', sp_neintrodus:'Не внесено', sp_inclusPlati:'Входит в лист выплат', sp_arbLipsa:(n,m)=>`${n} судейств без имени из ${m*2} (матчей: ${m} × 2 судьи)`, sp_manageri:'Менеджеры команд', sp_managerLipsa:'Менеджер не внесён', mt_meciuri5:'Матчи', pl_progLipsa:(v,m)=>`Не хватает ${v} побед и ${v} поражений (≈ ${m} матчей) по сравнению с планом — проверьте дни без матчей или неполные составы.`, pl_progPeste:(v)=>`На ${v} побед/поражений больше плана.`, pl_progFiltru:'Экспорт с фильтром — сравнение с планом по всем игрокам.',
+  sp_foaie:'Судьи и персонал', sp_titlu:'Судьи, администраторы, менеджеры', sp_nota:'Внесённые судьи и операторы уже есть на листе выплат. Администраторы, менеджеры и красные строки (ещё не внесены в приложение) НЕ входят в ИТОГО листа выплат. Брутто рассчитано как для фрилансера.', sp_regulaArb:(s)=>`2 судьи на каждый матч, по ${s} MDL нетто.`, sp_tarif:'Тариф нетто', sp_net:'Нетто (MDL)', sp_brut:'Брутто (MDL)', sp_neintrodus:'Не внесено', sp_inclusPlati:'Входит в лист выплат', sp_arbLipsa:(n,m)=>`${n} судейств без имени из ${m*2} (матчей: ${m} × 2 судьи)`, sp_manageri:'Менеджеры команд', sp_managerLipsa:'Менеджер не внесён', mt_meciuri5:'Матчи', pl_progLipsa:(v,m)=>`Не хватает ${v} побед и ${v} поражений (≈ ${m} матчей) по сравнению с планом — проверьте дни без матчей или неполные составы.`, pl_progPeste:(v)=>`На ${v} побед/поражений больше плана.`, pl_progFiltru:'Экспорт с фильтром — сравнение с планом по всем игрокам.',
   pl_th_jucator:'Игрок', pl_th_echipa:'Команда', pl_th_m:'Матчи', pl_th_v:'П', pl_th_i:'Пор.', pl_th_cap:'Кап.', pl_th_rez:'Зап.',
   pl_th_net:'Нетто', pl_th_ret:'Удержание', pl_th_brut:'Брутто', pl_th_ded:'Вычеты', pl_th_dePlata:'К выплате', pl_th_rol:'Роль',
   pl_tarifeTitle:'Действующие ставки (нетто за матч)', pl_tarifeSub:'Брутто = нетто ÷ 0,85; удержание 15% считается автоматически. Каждый матч сохраняет ставку своего дня.',
@@ -1187,7 +1201,7 @@ async function fetchAll(){
   const [
     administratoriR, serviciuAdministratoriR, participantiR, arbitriR, intarzieriR, vestimentatieR, serviciuR, spalatorieR,
     hostelR, lenjerieR, dauneR, fairPlayR, arbitrajR, inventarR, sarciniR, observatiiR, pauzeTehniceR, jurnalR, trustedIpsR, treninguriR, sesiuniR, acteSchimbR,
-    echipeR, tarifeR, configR, arbitrajTurneeR, meciuriRows, sezoaneR, meciArbitriR
+    echipeR, tarifeR, configR, arbitrajTurneeR, meciuriRows, sezoaneR, meciArbitriR, meciOperatoriR
   ] = await Promise.all([
     sb.from('administratori').select('*'),
     sb.from('serviciu_administratori').select('*').eq('activ', true).order('nume'),
@@ -1219,6 +1233,7 @@ async function fetchAll(){
     // seasons (3×3 → 5×5): until the migration is applied these tables don't exist and everything behaves as one season
     sb.from('sezoane').select('*').order('de_la'),
     selectPaged(()=>sb.from('meci_arbitri').select('*').order('id')).catch(()=>[]),
+    selectPaged(()=>sb.from('meci_operatori').select('*').order('id')).catch(()=>[]),
   ]);
   applyAppConfig(configR.data||[]);
 
@@ -1234,6 +1249,7 @@ async function fetchAll(){
     echipe: (echipeR.data||[]).map(e=>({ id:e.id, nume:e.nume, culoare:e.culoare, activ:e.activ, logoUrl:e.logo_url, slugExtern:e.slug_extern, sezonId:e.sezon_id||null })),
     sezoane: sezoaneR.error ? [] : (sezoaneR.data||[]).map(r=>({ id:r.id, cod:r.cod, nume:r.nume, format:r.format, deLa:r.de_la, panaLa:r.pana_la, jucatoriLot:r.jucatori_lot })),
     meciArbitri: (meciArbitriR||[]).map(r=>({ id:r.id, meciId:r.meci_id, arbitruId:r.arbitru_id, pozitie:r.pozitie })),
+    meciOperatori: (meciOperatoriR||[]).map(r=>({ id:r.id, meciId:r.meci_id, participantId:r.participant_id })),
     tarife: (tarifeR.data||[]).map(mapTarif),
     meciuri: meciuriRows.map(mapMeci),
     arbitri: (arbitriR.data||[]).map(mapArbitru),
@@ -3748,6 +3764,8 @@ function matchDetailsHtml(m){
   if(d?.prelungiri?.length) parts.push(`<span class="match-q"><span class="td-muted">${t('mt_prel')}</span> ${d.prelungiri.map(([a,b])=>`<b>${a}–${b}</b>`).join(' ')}</span>`);
   const refs = (DB.meciArbitri||[]).filter(x=>x.meciId===m.id).sort((a,b)=>a.pozitie-b.pozitie).map(x=>{ const a = DB.arbitri.find(y=>y.id===x.arbitruId); return a ? `${a.nume} ${a.prenume}` : '—'; });
   if(refs.length) parts.push(`<span class="match-q"><span class="td-muted">${t('mt_arbitri')}</span> ${esc(refs.join(', '))}</span>`);
+  const op = (DB.meciOperatori||[]).find(x=>x.meciId===m.id);
+  if(op) parts.push(`<span class="match-q"><span class="td-muted">${t('op_operator')}</span> ${esc(participantName(op.participantId))}</span>`);
   return parts.length ? `<div class="match-details">${parts.join('')}</div>` : '';
 }
 async function saveMatch(){
@@ -4264,7 +4282,7 @@ function payRoleText(r){
 // the Rol cell of the payment file: what they played, then what they refereed
 function payFileRole(r){
   const ref = (r.turnee || r.meciuriArb) ? t('pl_rolArbitru')(refWorkText(r)) : r.ref ? t('ar_th_arbitru') : '';
-  return [payRoleText(r), ref].filter(Boolean).join(' · ');
+  return [payRoleText(r), ref, r.meciuriOp ? t('op_rol')(opWorkText(r)) : ''].filter(Boolean).join(' · ');
 }
 function payObservation(r){
   if(r.ref) return r.zero ? t(r.pe5x5 ? 'pl_obsArbitruGol5' : 'pl_obsArbitruGol') : t('pl_obsArbitru')(refWorkText(r));
@@ -4274,6 +4292,7 @@ function payObservation(r){
   if(r.zero) o.push(t('pl_obsFaraMeciuri'));
   else if(!r.cap && !r.rez && r.jucator) o.push(t('pl_obsBaza'));
   if(r.turnee || r.meciuriArb) o.push(t('pl_obsArbitru')(refWorkText(r)));
+  if(r.meciuriOp) o.push(t('op_rol')(opWorkText(r)));
   if(r.ded.total){
     const d = [];
     if(r.ded.spal) d.push(`${t('nav_spalatorie')} ${money(r.ded.spal)}`);
@@ -4378,7 +4397,10 @@ function payDetailHtml(r, colspan){
             <span class="td-muted">${ddmm(m.data)} · #${m.nr??'—'}</span>
             <span>${esc(echipaName(x.echipaId))} <b>${my??'–'}:${their??'–'}</b> ${esc(echipaName(opp))}</span>
             <span>${x.rol!=='jucător'?`<span class="badge ${x.rol==='căpitan'?'gold':'muted'}">${esc(trEnum(x.rol))}</span>`:''}</span>
-            <span class="num td-gold">${x.sumaNet==null?'—':money(x.sumaNet)}</span></div>`; }).join('')}</div>
+            <span class="num td-gold">${x.sumaNet==null?'—':money(x.sumaNet)}</span></div>`; }).join('')}
+          ${(r.extra||[]).map(x=>`<div class="pay-match"><span class="td-muted">${ddmm(x.day)}${x.meci?` · #${x.meci.nr??'—'}`:''}</span>
+            <span>${x.meci ? `${esc(echipaName(x.meci.echipaAId))} – ${esc(echipaName(x.meci.echipaBId))}` : turneeText(x.turnee)}</span>
+            <span><span class="badge muted">${t(x.operator?'op_operator':'ar_th_arbitru')}</span></span><span class="num td-gold">${money(x.net)}</span></div>`).join('')}</div>
       </div>
       <div>
         <div class="pay-detail-title">${t('pl_detCalcul')}</div>
@@ -4446,16 +4468,17 @@ function payRefToggle(name){ payRefOpen.has(name) ? payRefOpen.delete(name) : pa
 function payRefereesHtml(){
   const rows = refereePayRows(payState.from, payState.to);
   const tot = rows.reduce((s,r)=>({ turnee:s.turnee+r.turnee, meciuriArb:s.meciuriArb+(r.meciuriArb||0), net:s.net+r.net, brut:s.brut+r.brut }), { turnee:0, meciuriArb:0, net:0, brut:0 });
-  const cols = 7;
+  const cols = 7, pe5 = sezonDeData(payState.from)?.format==='5x5' && !tot.turnee;   // 5×5: paid per game, not per tournament
+  const regula = pe5 ? t('ar5_regula')(money(TARIF_ARBITRI.meci||0), TARIF_ARBITRI.retinerePct, money(refereeGross(TARIF_ARBITRI.meci||0))) : t('ar2_regula')(TARIF_ARBITRI.turneu, TARIF_ARBITRI.retinerePct, refereeGross(TARIF_ARBITRI.turneu));
   const canToggle = isFullAdmin() || isAsistent();
   return `<div class="table-wrap">
     <div class="pay-toolbar" style="grid-template-columns:1fr auto auto">
-      <div class="view-sub" style="margin:0">${t('ar2_regula')(TARIF_ARBITRI.turneu, TARIF_ARBITRI.retinerePct, refereeGross(TARIF_ARBITRI.turneu))}</div>
+      <div class="view-sub" style="margin:0">${regula}</div>
       <span class="pay-amount-note">${t('pl_sumeMdl')}</span>
       <button class="btn-primary btn-sm" onclick="exportArbitriExcel()">${t('re_excel')}</button>
     </div>
     <div class="table-scroll pay-scroll"><table class="pay-table">
-      <thead><tr><th class="pay-caret-col"></th><th>${t('ar_th_arbitru')}</th><th>${t('fl_label')}</th><th class="num">${t('ar3_turnee')}</th><th class="num">${t('ar2_net')(TARIF_ARBITRI.turneu)}</th><th class="num">${t('ar2_retinere')(TARIF_ARBITRI.retinerePct)}</th><th class="num pay-gross-col pay-gross-end">${t('pl_th_dePlataBrut')}</th></tr></thead>
+      <thead><tr><th class="pay-caret-col"></th><th>${t('ar_th_arbitru')}</th><th>${t('fl_label')}</th><th class="num">${t(pe5?'mt_meciuri5':'ar3_turnee')}</th><th class="num">${pe5?t('pl_th_net'):t('ar2_net')(TARIF_ARBITRI.turneu)}</th><th class="num">${t('ar2_retinere')(TARIF_ARBITRI.retinerePct)}</th><th class="num pay-gross-col pay-gross-end">${t('pl_th_dePlataBrut')}</th></tr></thead>
       <tbody>${rows.length ? rows.map(r=>{ const open = payRefOpen.has(r.arbitru);
         return `<tr class="pay-row ${open?'open':''}" onclick="payRefToggle(${esc(JSON.stringify(r.arbitru))})">
           <td class="pay-caret-col"><span class="pay-caret">›</span></td><td class="td-name">${esc(r.arbitru)}</td>
@@ -4469,20 +4492,45 @@ function payRefereesHtml(){
         : `<tr><td class="td-empty" colspan="${cols}">${t('ar_niciunArbitru')}</td></tr>`}</tbody>
       ${rows.length ? `<tfoot><tr><td></td><td>${t('pl_total')}</td><td></td><td class="num">${refWorkText(tot)}</td><td class="num">${money(tot.net)}</td><td class="num">${money(tot.brut-tot.net)}</td><td class="num pay-gross-col pay-gross-end">${money(tot.brut)}</td></tr></tfoot>` : ''}
     </table></div>
-    <div class="view-sub" style="padding:10px 16px 14px;margin:0">${t('ar2_hint')}</div>
+    <div class="view-sub" style="padding:10px 16px 14px;margin:0">${t(pe5?'ar5_hint':'ar2_hint')}</div>
+  </div>${payOperatorsHtml()}`;
+}
+// operators of the 5×5 games, under the referees
+function payOperatorsHtml(){
+  if(payState.to < TARIF_OPERATOR.deLa) return '';
+  const rows = operatorPayRows(payState.from, payState.to), sum = k => rows.reduce((s,r)=>s+r[k], 0), T = TARIF_OPERATOR;
+  return `<div class="table-wrap" style="margin-top:14px">
+    <div class="table-header"><div><div class="table-title">${t('op_operatori')}</div><div class="view-sub" style="margin:4px 0 0">${t('op_regula')(money(T.jucator), money(staffGross(T.jucator)), money(T.capitan), money(staffGross(T.capitan)))}</div></div></div>
+    <div class="table-scroll pay-scroll"><table class="pay-table">
+      <thead><tr><th class="pay-caret-col"></th><th>${t('op_operator')}</th><th>${t('fl_label')}</th><th class="num">${t('mt_meciuri5')}</th><th class="num">${t('pl_th_net')}</th><th class="num">${t('ar2_retinere')(TARIF_ARBITRI.retinerePct)}</th><th class="num pay-gross-col pay-gross-end">${t('pl_th_dePlataBrut')}</th></tr></thead>
+      <tbody>${rows.length ? rows.map(r=>{ const k = 'op:'+r.participantId, open = payRefOpen.has(k);
+        return `<tr class="pay-row ${open?'open':''}" onclick="payRefToggle('${k}')"><td class="pay-caret-col"><span class="pay-caret">›</span></td><td class="td-name">${esc(r.nume)}${r.capitan?` <span class="badge gold">${esc(trEnum('căpitan'))}</span>`:''}</td>
+          <td>${freelancerBadge(r.freelancer)}${actButton(r.participantId, 'jucatori')}</td><td class="num">${opWorkText(r)}</td><td class="num">${money(r.net)}</td><td class="num td-muted">${money(r.brut-r.net)}</td>
+          <td class="num td-gold pay-gross-col pay-gross-end"><strong>${money(r.brut)}</strong></td></tr>
+          ${open ? `<tr class="pay-detail"><td colspan="7"><div class="pay-matches" style="max-height:none">${r.items.map(it=>`<div class="pay-match won" style="grid-template-columns:150px 1fr 90px">
+            <span class="td-muted">${fmtDate(it.day)} · #${it.meci.nr??''}</span><span class="td-muted">${esc(echipaName(it.meci.echipaAId))} – ${esc(echipaName(it.meci.echipaBId))} · ${money(it.net)} net</span>
+            <span class="num td-gold">${money(it.brut)}</span></div>`).join('')}</div></td></tr>` : ''}`; }).join('')
+        : `<tr><td class="td-empty" colspan="7">${t('op_niciunul')}</td></tr>`}</tbody>
+      ${rows.length ? `<tfoot><tr><td></td><td>${t('pl_total')}</td><td></td><td class="num">${opWorkText({ meciuriOp:sum('meciuriOp') })}</td><td class="num">${money(sum('net'))}</td><td class="num">${money(sum('brut')-sum('net'))}</td><td class="num pay-gross-col pay-gross-end">${money(sum('brut'))}</td></tr></tfoot>` : ''}
+    </table></div>
   </div>`;
 }
 function exportArbitriExcel(){
   if(!window.XLSX){ alert('Excel indisponibil'); return; }
   const rows = refereePayRows(payState.from, payState.to);
-  const r2 = v=>Math.round(v*100)/100;
-  const head = [t('ar_th_arbitru'), t('fl_label'), t('ar3_turnee'), t('ar2_net')(TARIF_ARBITRI.turneu), t('ar2_retinere')(TARIF_ARBITRI.retinerePct), t('pl_th_dePlataBrut')];
+  const r2 = v=>Math.round(v*100)/100, pe5 = sezonDeData(payState.from)?.format==='5x5' && !rows.some(r=>r.turnee);
+  const colLucru = t(pe5?'mt_meciuri5':'ar3_turnee'), colNet = pe5 ? t('pl_th_net') : t('ar2_net')(TARIF_ARBITRI.turneu);
+  const regula = pe5 ? t('ar5_regula')(money(TARIF_ARBITRI.meci||0), TARIF_ARBITRI.retinerePct, money(refereeGross(TARIF_ARBITRI.meci||0))) : t('ar2_regula')(TARIF_ARBITRI.turneu, TARIF_ARBITRI.retinerePct, refereeGross(TARIF_ARBITRI.turneu));
+  const head = [t('ar_th_arbitru'), t('fl_label'), colLucru, colNet, t('ar2_retinere')(TARIF_ARBITRI.retinerePct), t('pl_th_dePlataBrut')];
   const body = rows.map(r=>[r.arbitru, t(r.freelancer?'fl_da':'fl_nu'), refWorkText(r), r2(r.net), r2(r.brut-r.net), r2(r.brut)]);
-  const detailHead = [t('ar3_luna'), t('ar_th_arbitru'), t('ar3_turnee'), t('ar2_net')(TARIF_ARBITRI.turneu), t('pl_th_dePlataBrut')];
+  const detailHead = [t('ar3_luna'), t('ar_th_arbitru'), colLucru, colNet, t('pl_th_dePlataBrut')];
   const detail = rows.flatMap(r=>r.items.map(it=>it.meci ? [`${fmtDate(it.day)} #${it.meci.nr??''}`, r.arbitru, `${echipaName(it.meci.echipaAId)} – ${echipaName(it.meci.echipaBId)}`, it.net, it.brut] : [monthLabel(it.luna), r.arbitru, r2(it.turnee), it.net, it.brut]));
+  const ops = operatorPayRows(payState.from, payState.to), opSum = k => r2(ops.reduce((s,o)=>s+o[k],0));
+  const opRows = ops.length ? [[], [t('op_operatori')], [t('op_operator'), ...head.slice(1)], ...ops.map(o=>[o.nume, t(o.freelancer?'fl_da':'fl_nu'), opWorkText(o), r2(o.net), r2(o.brut-o.net), r2(o.brut)]),
+    [t('pl_total'), '', opWorkText({ meciuriOp:opSum('meciuriOp') }), opSum('net'), r2(opSum('brut')-opSum('net')), opSum('brut')]] : [];
   const sum = i => body.reduce((s,r)=>s+Number(r[i]||0),0);
-  const ws = XLSX.utils.aoa_to_sheet([[`BSKT Cup — ${t('pl_tabArbitri')} ${fmtDate(payState.from)} – ${fmtDate(payState.to)}`], [t('ar2_regula')(TARIF_ARBITRI.turneu, TARIF_ARBITRI.retinerePct, refereeGross(TARIF_ARBITRI.turneu))], [], head, ...body,
-    [t('pl_total'), '', refWorkText(rows.reduce((s,r)=>({ turnee:s.turnee+r.turnee, meciuriArb:s.meciuriArb+(r.meciuriArb||0) }), { turnee:0, meciuriArb:0 })), r2(sum(3)), r2(sum(4)), r2(sum(5))], [], [t('ar3_detalii')], detailHead, ...detail]);
+  const ws = XLSX.utils.aoa_to_sheet([[`BSKT Cup — ${t('pl_tabArbitri')} ${fmtDate(payState.from)} – ${fmtDate(payState.to)}`], [regula], [], head, ...body,
+    [t('pl_total'), '', refWorkText(rows.reduce((s,r)=>({ turnee:s.turnee+r.turnee, meciuriArb:s.meciuriArb+(r.meciuriArb||0) }), { turnee:0, meciuriArb:0 })), r2(sum(3)), r2(sum(4)), r2(sum(5))], [], [t('ar3_detalii')], detailHead, ...detail, ...opRows]);
   ws['!cols'] = [{wch:24},{wch:24},{wch:10},{wch:16},{wch:16},{wch:16}];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, t('pl_tabArbitri').slice(0,30));
   XLSX.writeFile(wb, `bskt-arbitri_${payState.from}_${payState.to}.xlsx`);
@@ -4510,11 +4558,14 @@ async function saveTarifArbitri(){
   if(!(turneu>0) || !(retinerePct>=0 && retinerePct<100)){ alert(t('pl_completeazaTot')); return; }
   const meciIn = document.getElementById('ta-meci'), meci = meciIn ? Number(meciIn.value) : TARIF_ARBITRI.meci;
   if(meciIn && !(meci>0)){ alert(t('pl_completeazaTot')); return; }
+  const opj = Number(document.getElementById('ta-opj').value), opc = Number(document.getElementById('ta-opc').value);
+  if(!(opj>0) || !(opc>0)){ alert(t('pl_completeazaTot')); return; }
+  const nextOp = { ...TARIF_OPERATOR, jucator:opj, capitan:opc };
   const next = { ...TARIF_ARBITRI, turneu, retinerePct, meci };   // keeps the per-game rate and its start date
-  const { error } = await sb.from('app_config').upsert({ key:'tarif_arbitri', value:JSON.stringify(next), updated_at:new Date().toISOString() });
+  const { error } = await sb.from('app_config').upsert(['tarif_arbitri','tarif_operator'].map((key,i)=>({ key, value:JSON.stringify([next, nextOp][i]), updated_at:new Date().toISOString() })));
   if(error){ alert(t('err_save')+' '+error.message); return; }
-  TARIF_ARBITRI = next;
-  await logAction(`A stabilit tariful arbitrilor: ${turneu} lei net/turneu (brut ${refereeGross(turneu)} lei/turneu)`);
+  TARIF_ARBITRI = next; TARIF_OPERATOR = nextOp;
+  await logAction(`A stabilit tariful arbitrilor: ${turneu} lei net/turneu (brut ${refereeGross(turneu)} lei/turneu)${meci ? `, ${meci} net/meci 5×5` : ''}; operator ${opj} net/meci, căpitan ${opc}`);
   renderPlatiBodyOnly();
 }
 function payTeamsHtml(){
@@ -4588,7 +4639,7 @@ function renderPlatiBody(){
     </div>
   </div>
 
-  <div class="pay-tabs">${tabBtn('jucatori', t('pl_tabJucatori'), rows.length)}${tabBtn('echipe', t('pl_tabEchipe'), teamsInPeriod.length)}${tabBtn('arbitri', t('pl_tabArbitri'), refereePayRows(payState.from, payState.to).length)}${payState.to >= TARIF_ADMINISTRATOR.deLa ? tabBtn('staff', t('sf_tab')) : ''}${tabBtn('tarife', t('pl_tabTarife'))}</div>
+  <div class="pay-tabs">${tabBtn('jucatori', t('pl_tabJucatori'), rows.length)}${tabBtn('echipe', t('pl_tabEchipe'), teamsInPeriod.length)}${payState.to >= TARIF_OPERATOR.deLa ? tabBtn('arbitri', `${t('pl_tabArbitri')} · ${t('op_operatori')}`, refereePayRows(payState.from, payState.to).length + operatorPayRows(payState.from, payState.to).length) : tabBtn('arbitri', t('pl_tabArbitri'), refereePayRows(payState.from, payState.to).length)}${payState.to >= TARIF_ADMINISTRATOR.deLa ? tabBtn('staff', t('sf_tab')) : ''}${tabBtn('tarife', t('pl_tabTarife'))}</div>
 
   ${payView.tab==='tarife' ? renderTarife() + renderTarifeArbitri() : payView.tab==='arbitri' ? payRefereesHtml() : payView.tab==='staff' ? payStaffHtml() : payView.tab==='echipe' ? `<div class="table-wrap">${payTeamsHtml()}</div>` : `
   <div class="table-wrap">
@@ -4609,11 +4660,13 @@ function renderPlatiBody(){
 }
 function renderTarifeArbitri(){
   return `<div class="table-wrap">
-    <div class="table-header"><div><div class="table-title">${t('ar_tarifeTitle')}</div><div class="view-sub" style="margin:4px 0 0">${t('ar2_regula')(TARIF_ARBITRI.turneu, TARIF_ARBITRI.retinerePct, refereeGross(TARIF_ARBITRI.turneu))}</div></div></div>
+    <div class="table-header"><div><div class="table-title">${t('ar_tarifeTitle')}</div><div class="view-sub" style="margin:4px 0 0">${t('ar2_regula')(TARIF_ARBITRI.turneu, TARIF_ARBITRI.retinerePct, refereeGross(TARIF_ARBITRI.turneu))}${TARIF_ARBITRI.meci ? `<br>5×5: ${t('ar5_regula')(money(TARIF_ARBITRI.meci), TARIF_ARBITRI.retinerePct, money(refereeGross(TARIF_ARBITRI.meci)))}<br>5×5: ${t('op_regula')(money(TARIF_OPERATOR.jucator), money(staffGross(TARIF_OPERATOR.jucator)), money(TARIF_OPERATOR.capitan), money(staffGross(TARIF_OPERATOR.capitan)))}` : ''}</div></div></div>
     ${isFullAdmin() ? `<div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,220px)) auto;padding:14px 16px">
       <div class="field"><label>${t('ar2_tOra')}</label><input id="ta-turneu" type="number" min="0" step="any" value="${TARIF_ARBITRI.turneu}"></div>
       <div class="field"><label>${t('pl_retinerePct')}</label><input id="ta-pct" type="number" min="0" max="99" step="0.5" value="${TARIF_ARBITRI.retinerePct}"></div>
       ${TARIF_ARBITRI.meci!=null ? `<div class="field"><label>${t('ar_tMeci')(fmtDate(TARIF_ARBITRI.meciDeLa))}</label><input id="ta-meci" type="number" min="0" step="any" value="${TARIF_ARBITRI.meci}"></div>` : ''}
+      <div class="field"><label>${t('op_tJucator')}</label><input id="ta-opj" type="number" min="0" step="any" value="${TARIF_OPERATOR.jucator}"></div>
+      <div class="field"><label>${t('op_tCapitan')}</label><input id="ta-opc" type="number" min="0" step="any" value="${TARIF_OPERATOR.capitan}"></div>
       <div class="field" style="justify-content:flex-end"><button class="btn-primary" onclick="saveTarifArbitri()">${t('btn_save')}</button></div>
     </div>` : ''}
   </div>`;
@@ -4760,7 +4813,8 @@ function actData(participantId, from = payState.from, to = payState.to){
   const r = payRows({ from, to }).rows.find(x=>x.participantId===participantId);
   const key = s => searchNorm(String(s||'')).split(/\s+/).filter(Boolean).sort().join(' ');
   const ref = refereePayRows(from, to).find(x=>key(x.arbitru)===key(`${p.nume} ${p.prenume}`));   // the same figures as the Excel line
-  if(!r && !ref) return null;
+  const op = operatorPayRows(from, to).find(x=>x.participantId===participantId);
+  if(!r && !ref && !op) return null;
   const fl = isPlayer ? isFreelancer(participantId) : p.freelancer!==false;
   const items = (r?.items || []).filter(it=>it.won!==null);   // cancelled and unplayed games are not services provided
   const pay = x => fl ? (x.sumaBruta||0) : (x.sumaNet||0);   // what the company pays per game (gross for freelancers, net otherwise)
@@ -4775,6 +4829,13 @@ function actData(participantId, from = payState.from, to = payState.to){
     g.n++; g.sum += pay(it.r); if(it.m.data<g.from) g.from = it.m.data; if(it.m.data>g.to) g.to = it.m.data;
     groups.set(k, g);
   });
+  // 5×5: the act always shows a won and a lost row for each role played, with the rate in force, as in the act model
+  const s5 = sezonDeData(from)?.format==='5x5';
+  if(s5) (roles.size ? [...roles] : ['jucător']).forEach(rol=>[true,false].forEach(won=>{
+    if([...groups.values()].some(g=>g.rol===rol && g.won===won)) return;
+    const tr = currentRate(rol, won ? 'victorie' : 'înfrângere', to); if(!tr) return;
+    groups.set(`${rol}|${won?1:0}|0`, { rol, won, rate:Math.round((fl ? tr.net/(1-tr.retinerePct/100) : tr.net)*100)/100, n:0, sum:0, from, to });
+  }));
   const order = g => (g.rol==='căpitan'?0:2) + (g.won?0:1);
   const list = [...groups.values()].sort((a,b)=>order(a)-order(b) || a.from.localeCompare(b.from));
   const sameLabel = g => list.filter(x=>x.rol===g.rol && x.won===g.won).length > 1;
@@ -4787,9 +4848,10 @@ function actData(participantId, from = payState.from, to = payState.to){
   const refTurnee = ref ? Math.round(ref.turnee*100)/100 : 0, refMeciuri = ref?.meciuriArb || 0;
   const refFee = meci => Math.round((ref?.items||[]).filter(i=>!!i.meci===meci).reduce((s,i)=>s+i.brut,0)*100)/100;
   // 3×3 is refereed per tournament, 5×5 per game: each has its own line and rate
-  const only5 = sezonDeData(from)?.format==='5x5' && !refTurnee;
+  const only5 = s5 && !refTurnee;
   if(!only5) rows.push({ label:'Arbitraj turnee', rate:refRate(TARIF_ARBITRI.turneu), vol:refTurnee, fee:refFee(false) });
   if(only5 || refMeciuri) rows.push({ label:'Arbitraj meciuri', rate:refRate(TARIF_ARBITRI.meci||0), vol:refMeciuri, fee:refFee(true) });
+  if(s5 || op) rows.push({ label:'Operator sportiv', rate:refRate(op ? op.tarif : roles.has('căpitan') ? TARIF_OPERATOR.capitan : TARIF_OPERATOR.jucator), vol:op?.meciuriOp || 0, fee:Math.round((op?.brut||0)*100)/100 });
   const ded = r?.ded || (isPlayer ? deductionsFor(participantId, from, to) : { spal:0, daune:0, antr:0, total:0 });
   const deductions = [[t('nav_spalatorie'), ded.spal], [t('nav_daune'), ded.daune], [t('nav_antrenamente'), ded.antr]].filter(([,v])=>v>0).map(([label,v])=>({ label, value:v }));
   const total = Math.round((rows.reduce((s,x)=>s+x.fee,0) - deductions.reduce((s,x)=>s+x.value,0))*100)/100;
@@ -4797,7 +4859,7 @@ function actData(participantId, from = payState.from, to = payState.to){
   const lastDay = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
   const fullMonth = fd===1 && fy===ty && fm===tm && td===lastDay;
   const periodLabel = fullMonth ? `${ACT_MONTHS[fm-1]} ${fy}` : `${fmtDate(from)} – ${fmtDate(to)}`;
-  const roleLabel = [roles.has('căpitan')?'Căpitan':null, roles.has('jucător')?'Jucător':null, refTurnee>0 || refMeciuri>0 || !isPlayer ? 'Arbitru' : null].filter(Boolean).join(' / ') || 'Jucător';
+  const roleLabel = [roles.has('căpitan')?'Căpitan':null, roles.has('jucător')?'Jucător':null, refTurnee>0 || refMeciuri>0 || !isPlayer ? 'Arbitru' : null, op ? 'Operator' : null].filter(Boolean).join(' / ') || 'Jucător';
   const next = addDays(to, 1);
   const contractDate = p.dataContract ? (([y,m,d])=>`${String(d).padStart(2,'0')} ${ACT_MONTHS_SHORT[m-1]} ${y}`)(p.dataContract.split('-').map(Number)) : '—';
   return { p, rows, deductions, total, tax: Math.round(total*ACT_TAX_RATE*100)/100, periodLabel, roleLabel, contractDate,
@@ -5023,13 +5085,22 @@ function payWithReferees(played, from, to){
   const has = new Set(played.map(r=>r.participantId));
   const onlyRefereed = DB.participanti.filter(p=>linked.has(p.id) && !has.has(p.id)).map(p=>{ const ded = deductionsFor(p.id, from, to);
     return payAddTurnee(payLine(p.id, participantName(p.id), null, { ded, dePlata:-ded.total, freelancer:p.freelancer!==false }), linked.get(p.id)); });
-  return [...played, ...onlyRefereed];
+  const rows = [...played, ...onlyRefereed];
+  // operators: the same single line per person
+  operatorPayRows(from, to).forEach(o=>{
+    let row = rows.find(r=>r.participantId===o.participantId);
+    if(!row){ const ded = deductionsFor(o.participantId, from, to); row = payLine(o.participantId, o.nume, null, { ded, dePlata:-ded.total, freelancer:o.freelancer }); rows.push(row); }
+    row.meciuriOp = o.meciuriOp; payAddWork(row, o);
+  });
+  return rows;
 }
 function payLine(id, nume, ref, over){
   return { participantId:id, ref, zero:true, nume, echipe:'', echipaIds:[], meciuri:0, v:0, i:0, cap:0, rez:0, jucator:0, net:0, ret:0, brut:0, brutFreelancer:0, freelancer:true, coef:null, perDay:{}, items:[], ded:{ spal:0, daune:0, antr:0, total:0 }, dePlata:0, ...over };
 }
-function payAddTurnee(row, r){
-  row.zero = false; row.turnee = r.turnee; row.meciuriArb = r.meciuriArb || 0; row.net += r.net; row.brut += r.brut; row.brutFreelancer += r.brut; row.ret += r.brut-r.net; row.dePlata += r.brut;
+function payAddTurnee(row, r){ row.turnee = r.turnee; row.meciuriArb = r.meciuriArb || 0; return payAddWork(row, r); }
+// adds the income outside playing (refereeing, operating) to a person's line
+function payAddWork(row, r){
+  row.zero = false; row.extra = [...(row.extra||[]), ...r.items].sort((a,b)=>a.day.localeCompare(b.day)); row.net += r.net; row.brut += r.brut; row.brutFreelancer += r.brut; row.ret += r.brut-r.net; row.dePlata += r.brut;
   r.items.forEach(it=>{ row.perDay[it.day] = (row.perDay[it.day]||0) + it.net; });
   return row;
 }
@@ -5170,15 +5241,21 @@ function payStaffSheet(from, to){
   const refs = refereePayRows(from, to).filter(r=>r.meciuriArb);
   const rate = TARIF_ARBITRI.meci || 0, games = DB.meciuri.filter(m=>isPaidMatch(m) && winnerOf(m) && m.data>=from && m.data<=to && m.data>=(TARIF_ARBITRI.meciDeLa||s5.deLa)).length;
   const refPay = r => r.items.filter(i=>i.meci).reduce((s,i)=>({ net:s.net+i.net, brut:s.brut+i.brut }), { net:0, brut:0 });
-  const refN = refs.reduce((s,r)=>s+r.meciuriArb, 0), refMiss = Math.max(0, games*2 - refN);
+  const perGame = new Map();
+  refs.forEach(r=>r.items.filter(i=>i.meci && winnerOf(i.meci)).forEach(i=>perGame.set(i.meci.id, (perGame.get(i.meci.id)||0)+1)));
+  const refMiss = Math.max(0, games - perGame.size)*2, singuri = [...perGame.values()].filter(n=>n===1).length;   // one referee alone (as the sheet says) is not a missing name
+  const ops = operatorPayRows(from, to), opMiss = Math.max(0, games - ops.reduce((s,o)=>s+o.items.filter(i=>winnerOf(i.meci)).length, 0));
   const rows = [], kind = [];
   const add = (k, ...c) => { kind.push(k); rows.push(c); };
   add('title', `BSKT Cup — ${t('sp_titlu')} ${fmtDate(from)} – ${fmtDate(to)}`);
   add('note', t('sp_nota'));
   const section = (titlu, regula, cols) => { add('gap'); add('section', titlu); add('note', regula); add('head', ...cols, t('sp_net'), t('sp_brut'), t('pl_th_observatie')); };
-  section(t('pl_tabArbitri'), t('sp_regulaArb')(money(rate)), [t('ar_th_arbitru'), t('mt_meciuri5'), t('sp_tarif')]);
+  section(t('pl_tabArbitri'), [t('sp_regulaArb')(money(rate)), singuri ? t('ar5_singur')(singuri)+'.' : ''].filter(Boolean).join(' '), [t('ar_th_arbitru'), t('mt_meciuri5'), t('sp_tarif')]);
   refs.forEach(r=>{ const p = refPay(r); add('row', r.arbitru, r.meciuriArb, rate, r2(p.net), r2(p.brut), t('sp_inclusPlati')); });
   if(refMiss) add('miss', t('sp_neintrodus'), refMiss, rate, r2(refMiss*rate), r2(refMiss*staffGross(rate)), t('sp_arbLipsa')(refMiss, games));
+  section(t('op_operatori'), t('op_regula')(money(TARIF_OPERATOR.jucator), money(staffGross(TARIF_OPERATOR.jucator)), money(TARIF_OPERATOR.capitan), money(staffGross(TARIF_OPERATOR.capitan))), [t('op_operator'), t('mt_meciuri5'), t('sp_tarif')]);
+  ops.forEach(o=>add('row', o.nume, o.meciuriOp, o.tarif, r2(o.net), r2(o.brut), t('sp_inclusPlati')));
+  if(opMiss) add('miss', t('sp_neintrodus'), opMiss, TARIF_OPERATOR.jucator, r2(opMiss*TARIF_OPERATOR.jucator), r2(opMiss*staffGross(TARIF_OPERATOR.jucator)), t('op_lipsa')(opMiss));
   section(t('sf_administrator'), t('sf_regulaAdmin')(money(TARIF_ADMINISTRATOR.zi), fmtDate(TARIF_ADMINISTRATOR.deLa)), [t('sf_administrator'), t('sf_zile'), t('sp_tarif')]);
   admins.forEach(a=>add('row', a.nume, a.zile.length, TARIF_ADMINISTRATOR.zi, r2(a.net), r2(a.brut), a.zile.map(ddmm).join(', ')));
   if(daysWithoutAdmin.length){ const n = daysWithoutAdmin.length, net = n*TARIF_ADMINISTRATOR.zi; add('miss', t('sp_neintrodus'), n, TARIF_ADMINISTRATOR.zi, r2(net), r2(staffGross(net)), t('sf_zileFaraAdmin')(n, daysWithoutAdmin.map(ddmm).join(', '))); }
@@ -5229,7 +5306,7 @@ function exportPlatiExcel({ from, to, rows, all, days, showDays, note, file }){
 
   const aoa = [[`BSKT Cup — ${t('pl_title')} ${fmtDate(from)} – ${fmtDate(to)}${note ? ' · '+note : ''}`], [], total, prog, [], head, ...body, total, prog];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = head.map((h,i)=>({ wch: i===C.nr?6 : i===C.nume?24 : i===C.echipa?Math.min(44, Math.max(24, ...rows.map(r=>(r.echipe||'').length+2))) : i===C.rol?(rows.some(r=>r.turnee)?46:26) : i===C.fl?12 : i===C.idno?16 : i===C.contract?12 : i===C.dataContract?13 : i===C.banca?13 : i===C.iban?28 : i===C.obs?52 : 14 }));
+  ws['!cols'] = head.map((h,i)=>({ wch: i===C.nr?6 : i===C.nume?24 : i===C.echipa?Math.min(44, Math.max(24, ...rows.map(r=>(r.echipe||'').length+2))) : i===C.rol?(rows.some(r=>r.turnee||r.meciuriArb||r.meciuriOp)?46:26) : i===C.fl?12 : i===C.idno?16 : i===C.contract?12 : i===C.dataContract?13 : i===C.banca?13 : i===C.iban?28 : i===C.obs?52 : 14 }));
   const R = { tot1:2, prog1:3, head:5, first:6, tot2:6+body.length, prog2:7+body.length };
   ws['!rows'] = Array.from({length:aoa.length},(_,r)=>(r===R.tot1||r===R.tot2) ? {hpt:22} : (r===R.prog1||r===R.prog2) ? {hpt:48} : r===R.head ? {hpt:32} : {});
   ws['!merges'] = [{ s:{r:0,c:0}, e:{r:0,c:Math.min(8, head.length-1)} }];
@@ -6007,7 +6084,8 @@ function applyAppConfig(rows){
   TARIF_ARBITRI = { turneu: Number(ta?.turneu) > 0 ? Number(ta.turneu) : DEFAULT_TARIF_ARBITRI.turneu,
                     retinerePct: Number(ta?.retinerePct) >= 0 && ta?.retinerePct != null ? Number(ta.retinerePct) : DEFAULT_TARIF_ARBITRI.retinerePct,
                     meci: Number(ta?.meci) > 0 ? Number(ta.meci) : null, meciDeLa: ta?.meciDeLa || null };
-  const tadm = get('tarif_administrator'), tman = get('tarif_manager');
+  const tadm = get('tarif_administrator'), tman = get('tarif_manager'), top = get('tarif_operator');
+  if(top) TARIF_OPERATOR = { jucator:Number(top.jucator)||0, capitan:Number(top.capitan)||0, deLa:top.deLa||'2026-12-01' };
   if(tadm) TARIF_ADMINISTRATOR = { zi:Number(tadm.zi)||0, deLa:tadm.deLa||'2026-12-01' };
   if(tman) TARIF_MANAGER = { eurMeci:Number(tman.eurMeci)||0, cursEur:Number(tman.cursEur)>0 ? Number(tman.cursEur) : null, deLa:tman.deLa||'2026-12-01' };
   TERENURI = Array.isArray(ter) && ter.length ? ter : DEFAULT_TERENURI.slice();
@@ -6607,6 +6685,24 @@ function refereePayRows(from, to){
   }
   return [...byRef.values()].sort((a,b)=>a.arbitru.localeCompare(b.arbitru,'ro'));
 }
+// One entry per operator for the period: played games × the rate (the captain rate for who captained a game in it)
+function operatorPayRows(from, to){
+  const games = new Map(DB.meciuri.filter(m=>isPaidMatch(m) && m.data>=from && m.data<=to && m.data>=TARIF_OPERATOR.deLa).map(m=>[m.id, m]));
+  const byOp = new Map();
+  (DB.meciOperatori||[]).filter(x=>games.has(x.meciId)).map(x=>({ m:games.get(x.meciId), pid:x.participantId }))
+    .sort((a,b)=>a.m.data.localeCompare(b.m.data) || (a.m.nr||0)-(b.m.nr||0)).forEach(({ m, pid })=>{
+      const e = byOp.get(pid) || { participantId:pid, nume:participantName(pid), freelancer:isFreelancer(pid), capitan:false, meciuriOp:0, net:0, brut:0, items:[] };
+      e.meciuriOp++; e.items.push({ day:m.data, meci:m, operator:true }); byOp.set(pid, e);
+    });
+  for(const m of byOp.size ? games.values() : []) if(winnerOf(m)) rosterOf(m.id).forEach(r=>{ if(r.rol==='căpitan' && byOp.has(r.participantId)) byOp.get(r.participantId).capitan = true; });
+  byOp.forEach(e=>{
+    e.tarif = e.capitan ? TARIF_OPERATOR.capitan : TARIF_OPERATOR.jucator;
+    const brut = e.freelancer ? staffGross(e.tarif) : e.tarif;
+    e.items.forEach(it=>{ it.net = e.tarif; it.brut = brut; e.net += e.tarif; e.brut += brut; });
+  });
+  return [...byOp.values()].sort((a,b)=>a.nume.localeCompare(b.nume,'ro'));
+}
+function opWorkText(r){ return `${r.meciuriOp} ${plural(r.meciuriOp,'mt_meciuriSuffix')}`; }
 function refereesOnDay(day, exceptId){ return [...new Set(DB.arbitraj.filter(a=>a.data===day && a.id!==exceptId).map(a=>a.arbitru))]; }
 function setDauneMonth(m){ dauneFilter.month = m; render(); }
 function setDauneYear(y){ dauneFilter.year = String(y); render(); }
@@ -8813,7 +8909,8 @@ function showSyncReport(d, dryRun){
     ${list('conflicte', x=>`${x.nr?'#'+x.nr+' ':''}${esc(x.jucator||x.echipa||'')} — ${t('tb_aplicatia')}: <b>${esc(arr(x.aplicatie))}</b> · ${t('tb_tabelul')}: <b>${esc(arr(x.tabel))}</b>`)}
     ${list('blocate', x=>`#${x.nr} · ${fmtDate(x.data)} — ${esc(x.motiv)}`)}
     ${list('loturi_in_asteptare', x=>`#${x.nr??'—'} · ${fmtDate(x.data)} ${esc(x.ora)} · ${esc(x.echipa)}: ${esc(arr(x.nume))}`)}
-    ${list('schimbari', x=>x.lot ? `#${x.nr} ${esc(x.lot)}: ${esc(arr(x.dupa))}` : x.jucator ? `${esc(x.jucator)}${x.rating?` · ★ ${esc(x.rating)}`:''}${x.echipa?` · ${esc(x.echipa)}`:''}` : x.nou ? `#${x.nr} ${t('tb_nou')}: ${esc(x.nou)} ${x.scor?esc(x.scor):''}` : `#${x.nr}: ${esc(x.inainte)} → ${esc(x.dupa)}`)}
+    ${list('arbitri_necunoscuti', x=>`#${x.nr}: ${esc(x.nume)}`)}${list('operatori_necunoscuti', x=>`#${x.nr}: ${esc(x.nume)}`)}${list('arbitri_noi', x=>esc(x))}
+    ${list('schimbari', x=>x.arbitri ? `#${x.nr} ${t('mt_arbitri')}: ${esc(x.arbitri)}` : x.operator ? `#${x.nr} ${t('op_operator')}: ${esc(x.operator)}` : x.lot ? `#${x.nr} ${esc(x.lot)}: ${esc(arr(x.dupa))}` : x.jucator ? `${esc(x.jucator)}${x.rating?` · ★ ${esc(x.rating)}`:''}${x.echipa?` · ${esc(x.echipa)}`:''}` : x.nou ? `#${x.nr} ${t('tb_nou')}: ${esc(x.nou)} ${x.scor?esc(x.scor):''}` : `#${x.nr}: ${esc(x.inainte)} → ${esc(x.dupa)}`)}
     ${list('echipe_necunoscute', x=>esc(x))}
     ${list('erori', x=>esc(x))}
     <div class="profile-edit-actions"><button type="button" class="btn-primary" onclick="closeModal('record-modal')">${t('tb_inchide')}</button></div>`;

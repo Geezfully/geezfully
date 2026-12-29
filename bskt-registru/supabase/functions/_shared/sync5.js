@@ -15,11 +15,15 @@
 //   sheet's own "Team Names" list is not created; those wait in raport.oprite for an admin's manual run while every
 //   other game syncs. Teams swapped in a game without a score are a normal schedule change and go through
 // - line-up: up to 6 per side, the 6th listed is the sub ("Запасной 1/2 играл" says whether team 1's / team 2's sub
-//   came on); captain = highest Level in the side (first listed on a tie)
+//   came on); captain = the first player listed
+// - referees and operator: the "Судьи" sheet, else the day sheet's Staff block. A registered player who referees is added
+//   to the referee list, linked to the player; "Один судья" (one referee) leaves the second seat empty; a name that is
+//   neither a referee nor a player is reported
 
 const NIGHT_UNTIL = 6;
 const SEASON = "5x5-2026";
 const STATUS = { "FINAL SCORE": "jucat", "FINAL": "jucat", "TEST": "test", "CANCELLED": "anulat", "CANCELED": "anulat" };
+const ONE_REFEREE = /^(один судья|un singur arbitru|[-–—]+)$/i;
 const STATUS_WORDS = new Set([...Object.keys(STATUS), "UPCOMING", "SCHEDULED", "START", "LIVE"]);
 // a value that cannot be a team name: a status word, a time, a date or a plain number
 const notATeam = (t) => { const u = String(t ?? "").trim().toUpperCase(); return STATUS_WORDS.has(u) || /^\d{1,2}:\d{2}/.test(u) || /^\d{1,2}\.\d{1,2}\.\d{2,4}$/.test(u) || /^\d+([.,]\d+)?$/.test(u); };
@@ -90,28 +94,35 @@ export function readSheet(sheet) {
     const status = STATUS[String(r.status ?? "").trim().toUpperCase()] ?? "programat";
     const ot = pairs(r.prelungiri).filter(p => (p[0] ?? 0) + (p[1] ?? 0) > 0);
     games.set(nr, { nr, cal, data: sessionDate(cal, ora), ora, status, statusTabel: String(r.status ?? "").trim(), a: String(r.a ?? "").trim(), b: String(r.b ?? "").trim(),
-      sa: num(r.sa), sb: num(r.sb), detalii: { sferturi: pairs(r.sferturi), prelungiri: ot }, juc: null, arbitri: [], rezerve: [] });
+      sa: num(r.sa), sb: num(r.sb), detalii: { sferturi: pairs(r.sferturi), prelungiri: ot }, juc: null, arbitri: [], operator: "", rezerve: [] });
   }
   for (const z of sheet.zile ?? []) for (const b of z.blocuri ?? []) {
     const nr = num(b.nr); if (nr == null) continue;
     const g = games.get(nr) ?? (() => {    // a block whose game is not in Results yet: keep its line-up for later
       const cal = parseDate(b.data ?? z.data), ora = parseTime(b.ora);
       const x = { nr, data: cal ? sessionDate(cal, ora) : null, ora, status: "programat", statusTabel: "", a: String(b.a ?? "").trim(), b: String(b.b ?? "").trim(),
-        sa: null, sb: null, detalii: null, juc: null, arbitri: [], rezerve: [], faraRezultat: true };
+        sa: null, sb: null, detalii: null, juc: null, arbitri: [], operator: "", rezerve: [], faraRezultat: true };
       games.set(nr, x); return x;
     })();
     // Results without a start time (its "Time" column renamed or moved): the day tab's "Start time" stands in
     if (!g.ora && parseTime(b.ora)) { g.ora = parseTime(b.ora); if (g.cal) g.data = sessionDate(g.cal, g.ora); }
     g.juc = { a: String(b.a ?? "").trim(), b: String(b.b ?? "").trim(), jucA: b.jucA ?? [], jucB: b.jucB ?? [] };
     g.arbitri = (b.arbitri ?? []).map(s => String(s ?? "").trim()).filter(Boolean);
+    g.operator = String(b.operator ?? "").trim();
     g.rezerve = [yes(b.rezerveIntrat?.[0]), yes(b.rezerveIntrat?.[1])];
+  }
+  for (const o of sheet.oficiali ?? []) {
+    const g = games.get(num(o.nr)); if (!g) continue;
+    const arb = (o.arbitri ?? []).map(s => String(s ?? "").trim()).filter(Boolean), op = String(o.operator ?? "").trim();
+    if (arb.length) g.arbitri = arb;
+    if (op) g.operator = op;
   }
   return [...games.values()].sort((x, y) => x.nr - y.nr);
 }
 
 export async function runSync5(db, sheet, { dry = false, prudent = false } = {}) {
   checkSheet(sheet);
-  const raport = { conflicte: [], blocate: [], nume_noi: [], loturi_in_asteptare: [], echipe_noi: [], arbitri_necunoscuti: [], schimbari: [], erori: [], oprite: [],
+  const raport = { conflicte: [], blocate: [], nume_noi: [], loturi_in_asteptare: [], echipe_noi: [], arbitri_necunoscuti: [], operatori_necunoscuti: [], arbitri_noi: [], schimbari: [], erori: [], oprite: [],
     rezumat: { scoruri_sterse: 0 } };
   const stats = { complet: true, ok: false, pagini: 1 + (sheet.zile?.length ?? 0), gasite: 0, inserate: 0, actualizate: 0, sterse: 0, ignorate: 0 };
   const note = (k, v) => raport[k].push(v);
@@ -130,7 +141,7 @@ export async function runSync5(db, sheet, { dry = false, prudent = false } = {})
   for (const p of players) { const k = nameKey(`${p.nume} ${p.prenume}`); byExactKey.set(k, [...(byExactKey.get(k) ?? []), p.id]); }
   const mapRows = await selectAll(() => db.from("tabel_jucatori").select("cheie,nume,participant_id,status,propunere_id,scor,echipa,rating,aparitii,prima_data,ultima_data").order("cheie"));
   const nameMap = new Map(mapRows.map(r => [r.cheie, r]));
-  const arbitri = await selectAll(() => db.from("arbitri").select("id,nume,prenume").order("id"));
+  const arbitri = await selectAll(() => db.from("arbitri").select("id,nume,prenume,participant_id").order("id"));
   const refereeByKey = new Map(arbitri.map(a => [nameKey(`${a.nume} ${a.prenume}`), a.id]));
   const locked = new Set((await selectAll(() => db.from("saptamani_blocate").select("luni").order("luni"))).map(r => r.luni));
   const isLocked = (day) => !!day && locked.has(mondayOf(day));
@@ -318,7 +329,7 @@ export async function runSync5(db, sheet, { dry = false, prudent = false } = {})
       juc.forEach(j => { const pid = resolved.get(nameKey(j[1])); if (pid) pids.push(pid); else missing.push(String(j[1]).trim()); });
       if (missing.length) { note("loturi_in_asteptare", { nr: g.nr, data: g.data, echipa: label, nume: missing }); continue; }
       if (new Set(pids).size !== pids.length) { note("erori", `#${g.nr} ${label}: același jucător apare de două ori`); continue; }
-      let cap = 0; juc.forEach((j, i) => { if ((num(j[2]) ?? -1) > (num(juc[cap][2]) ?? -1)) cap = i; });
+      const cap = 0;   // the sheet lists the captain first
       const subIdx = juc.length >= 6 ? juc.length - 1 : -1;
       const subIn = g.rezerve[side === "a" ? 0 : 1];
       const want = pids.map((pid, i) => ({ participant_id: pid, rol: i === cap ? "căpitan" : i === subIdx ? "rezervă" : "jucător", a_intrat: i === subIdx ? subIn : true, nr_tricou: juc[i][0] ? String(juc[i][0]) : null }));
@@ -346,20 +357,74 @@ export async function runSync5(db, sheet, { dry = false, prudent = false } = {})
       const nb = { ...(m.sync_baza ?? {}), lot: { ...(m.sync_baza?.lot ?? {}), [tid]: sideKey(want) } };
       await db.from("meciuri").update({ sync_baza: nb, tabel_actualizat_la: stamp }).eq("id", m.id); m.sync_baza = nb;
     }
-    // referees: Judge 1 / Judge 2 by name; an unknown name is reported and that seat left as it is
-    if (g.arbitri.length && !isLocked(m.data)) {
-      const want = []; g.arbitri.slice(0, 2).forEach((n, i) => { const id = refereeByKey.get(nameKey(n)); if (id) want.push({ arbitru_id: id, pozitie: i + 1 }); else note("arbitri_necunoscuti", { nr: g.nr, nume: n }); });
-      const curRefs = refs.get(m.id) ?? [];
-      const key = (l) => l.map(x => `${x.pozitie}:${x.arbitru_id}`).sort().join(",");
-      if (want.length && key(curRefs) !== key(want)) {
-        note("schimbari", { nr: g.nr, arbitri: g.arbitri.slice(0, 2).join(", ") });
-        if (!dry) {
-          await db.from("meci_arbitri").delete().eq("meci_id", m.id);
-          const { error } = await db.from("meci_arbitri").insert(want.map(x => ({ meci_id: m.id, ...x })));
-          if (error) note("erori", `#${g.nr} arbitri: ${error.message}`);
+  }
+
+  // ── 6. referees and operator ──
+  const ops = new Map(); let withOps = true;
+  for (let i = 0; i < ids.length && withOps; i += 200) {
+    const { data, error } = await db.from("meci_operatori").select("meci_id,participant_id").in("meci_id", ids.slice(i, i + 200));
+    if (error) withOps = false;                      // the table comes with migration 20261229120000: without it, no operators
+    else for (const x of data ?? []) ops.set(x.meci_id, x.participant_id);
+  }
+  const personId = (n) => {
+    const k = nameKey(n), row = nameMap.get(k), exact = byExactKey.get(k) ?? [];
+    return resolved.get(k) ?? (row?.status !== "in_asteptare" ? row?.participant_id : null) ?? (exact.length === 1 ? exact[0] : null);
+  };
+  const refereeId = async (n) => {
+    const known = refereeByKey.get(nameKey(n)); if (known) return known;
+    const pid = personId(n); if (!pid) return null;
+    let id = arbitri.find(a => a.participant_id === pid)?.id;
+    if (!id) {
+      const p = players.find(x => x.id === pid);
+      if (dry) id = `nou-${pid}`;
+      else {
+        const { data, error } = await db.from("arbitri").insert({ nume: p.nume, prenume: p.prenume, participant_id: pid }).select("id").single();
+        if (error) { note("erori", `Arbitru ${n}: ${error.message}`); return null; }
+        id = data.id;
+      }
+      note("arbitri_noi", playerName(pid));
+    }
+    refereeByKey.set(nameKey(n), id);
+    return id;
+  };
+  for (const g of games) {
+    const m = byNr.get(g.nr); if (!m || g.oprit || String(m.id).startsWith("nou-")) continue;
+    const lockedDay = isLocked(m.data); let differs = false;
+    if (g.arbitri.length) {
+      const want = [];
+      for (const [i, n] of g.arbitri.slice(0, 2).entries()) {
+        if (ONE_REFEREE.test(n)) continue;
+        const id = lockedDay ? refereeByKey.get(nameKey(n)) ?? `?${n}` : await refereeId(n);
+        if (id) { if (!want.some(x => x.arbitru_id === id)) want.push({ arbitru_id: id, pozitie: i + 1 }); } else note("arbitri_necunoscuti", { nr: g.nr, nume: n });
+      }
+      const cur = refs.get(m.id) ?? [], key = (l) => l.map(x => `${x.pozitie}:${x.arbitru_id}`).sort().join(",");
+      if (key(cur) !== key(want)) {
+        if (lockedDay) differs = true;
+        else {
+          note("schimbari", { nr: g.nr, arbitri: g.arbitri.slice(0, 2).join(", ") });
+          if (!dry) {
+            const del = await db.from("meci_arbitri").delete().eq("meci_id", m.id);
+            const ins = del.error || !want.length ? del : await db.from("meci_arbitri").insert(want.map(x => ({ meci_id: m.id, ...x })));
+            if (ins.error) note("erori", `#${g.nr} arbitri: ${ins.error.message}`);
+          }
         }
       }
     }
+    if (withOps && g.operator) {
+      const pid = personId(g.operator);
+      if (!pid) note("operatori_necunoscuti", { nr: g.nr, nume: g.operator });
+      else if (ops.get(m.id) !== pid) {
+        if (lockedDay) differs = true;
+        else {
+          note("schimbari", { nr: g.nr, operator: g.operator });
+          if (!dry) {
+            const { error } = await db.from("meci_operatori").upsert([{ meci_id: m.id, participant_id: pid }], { onConflict: "meci_id" });
+            if (error) note("erori", `#${g.nr} operator: ${error.message}`);
+          }
+        }
+      }
+    }
+    if (differs) note("blocate", { nr: g.nr, data: m.data, motiv: "arbitrii sau operatorul diferă în tabel" });
   }
 
   raport.echipe_noi = [...new Set(raport.echipe_noi)];
